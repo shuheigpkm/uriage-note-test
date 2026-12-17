@@ -646,6 +646,8 @@ function workbench(){
   const model=learn(rows,date),top=rank.find(x=>x.net>0);
   const wait=S.exps.filter(x=>expStatus(x).k==='wait');
   const tasks=[];
+  if(!S.exps.some(x=>x.trial))tasks.push(['impact','店舗検証の準備を見る']);
+  else if(S.exps.some(x=>x.trial&&expStatus(x).k==='run'))tasks.push(['review','進行中の実験で件数と総数を確認する']);
   if(cash.late||cash.first)tasks.push(['funds',`期限超過 ${cash.late}件。${cash.first?cash.first+' に不足の可能性。':''}支払状況を照合する`]);
   if(wait.length)tasks.push(['review',`終了した施策 ${wait.length}件を振り返る`]);
   if(people.some(c=>c.follow&&c.follow<=today()))tasks.push(['pass','確認日を迎えた常連さんの引き継ぎを確認する']);
@@ -668,7 +670,7 @@ function amountField(id,title,value,min=0,max=99999999999){
   return `<div class="field"><label for="${id}">${title}</label><input id="${id}" type="number" inputmode="${min<0?'text':'numeric'}" min="${min}" max="${max}" required value="${esc(value)}"></div>`;
 }
 function impactView(rank){
-  return `<div class="panel"><h3>直近7日の改善余地</h3><p class="note">回復売上＝件数 × 1件の売上 × 回復見込率。差引＝回復売上 × 粗利率 − 7日分の対策費。差引を難易度で割った値の高い順です。件数は入力日のみ。重複があるため合算しません。</p>
+  return `<div class="panel"><h3>直近7日の改善余地</h3><details><summary>店舗検証の準備</summary><p>最初の7日間は課題を一つ選び、今日の締めで件数と総数を記録。7日目にここで対策を決めます。翌週も同じ条件で数え、施策画面で発生率を確認します。</p><p class="note">例として、名刺の渡し忘れ2回、渡したかった場面10回なら、件数2・総数10で発生率20%です。</p></details><p class="note">回復売上＝件数 × 1件の売上 × 回復見込率。差引＝回復売上 × 粗利率 − 7日分の対策費。差引を難易度で割った値の高い順です。件数は入力日のみ。重複があるため合算しません。</p>
   <p class="note">すべて仮説です。深刻な苦情や安全上の問題は順位にかかわらず即時対応してください。</p><a class="lnk" href="#/close">今日の件数を記録する</a></div>`+
   rank.map((r,i)=>{
     const a=S.settings.returns?.[r.key]||{};
@@ -723,6 +725,75 @@ document.addEventListener('submit',ev=>{
   }
   saveWork();
 });
+// 母数と件数は同じ単位で記録。ゼロと未確認を分ける。
+const opportunities={delay:'提供した組数',bill:'会計した組数',reply:'問い合わせ総数',full:'入店希望の総組数',card:'名刺を渡したい場面の総数'};
+const intent=['未回答','利用しない','無料なら継続','有料を検討','有料で継続したい'];
+function pilotInputs(day){
+  return `<details><summary>発生率と入力負担を測る（任意）</summary>
+    <p class="note">上の「気になったこと」と同じ項目を一つ選び、問題が起きた分も含めた総数を入力します。同じ組や場面は各項目で1回だけ数えます。</p>
+    <div class="grid2">${issues.map(([k])=>`<div class="field"><label for="base-${k}">${opportunities[k]}</label><input id="base-${k}" type="number" min="0" max="9999" inputmode="numeric" value="${validCount(day.bases?.[k])?day.bases[k]:''}" placeholder="未確認"></div>`).join('')}
+    <div class="field"><label for="seconds">追加記録の秒数</label><input id="seconds" type="number" min="1" max="9999" inputmode="numeric" value="${validCount(day.seconds)?day.seconds:''}" placeholder="実測した秒数"></div></div></details>
+    <p class="note" id="pilot-warning" role="alert"></p>`;
+}
+function readPilot(counts,old){
+  const bases={...old.bases},warnings=[];
+  for(const [k,label] of issues){
+    const el=document.getElementById('base-'+k);
+    if(!el.validity.valid){warnings.push(label+'の総数は0〜9999の整数で入力してください。');continue}
+    if(!el.value){delete bases[k];continue}
+    bases[k]=el.valueAsNumber;
+    if(counts[k]==null||counts[k]>bases[k])warnings.push(label+'の件数が空欄か総数を超えています。発生率の対象外です。');
+  }
+  const time=document.getElementById('seconds');
+  if(!time.validity.valid)warnings.push('秒数は1〜9999の整数で入力してください。');
+  setSt('pilot-warning',warnings.join(' '));
+  return {issues:counts,bases,seconds:time.validity.valid?nn(time.value):old.seconds};
+}
+function pilotResult(x){
+  const t=x.trial,k=t.key,seconds=[],rows=[];
+  let logged=0,closed=0;
+  for(let i=0;i<7;i++){
+    const date=shiftDay(x.start,i);
+    if(date>bizDate())break;
+    const d=S.days[date];
+    if(d?.sales==null)continue;
+    closed++;
+    const a=t.baseline?.[i],b=d.issues?.[k],m=t.bases?.[i],n=d.bases?.[k];
+    if(validCount(b))logged++;
+    if(validCount(d.seconds)&&d.seconds>0)seconds.push(d.seconds);
+    if([a,b,m,n].every(validCount)&&m&&n&&a<=m&&b<=n)rows.push({a,b,m,n});
+  }
+  const total=key=>rows.reduce((s,r)=>s+r[key],0);
+  const before=rows.length?total('a')/total('m'):null,after=rows.length?total('b')/total('n'):null;
+  seconds.sort((a,b)=>a-b);
+  const mid=Math.floor(seconds.length/2);
+  const fee=positive(x.fee)?x.fee:null;
+  return {item:issues.find(([id])=>id===k)?.[1]||'未分類',finished:bizDate()>x.end,
+    pairs:rows.length,beforeCount:total('a'),beforeTotal:total('m'),afterCount:total('b'),afterTotal:total('n'),
+    before,after,points:rows.length?+(100*(after-before)).toFixed(2):null,
+    closed,logged,timed:seconds.length,medianSeconds:seconds.length?(seconds[mid]+seconds[Math.floor((seconds.length-1)/2)])/2:null,
+    fee,intent:Number.isInteger(x.intent)&&intent[x.intent]?intent[x.intent]:intent[0]};
+}
+function pilotPanel(x){
+  const r=pilotResult(x);
+  const rate=(n,d)=>d?pct(n/d,1)+'（'+n+' / '+d+'）':'集計待ち';
+  return `<div class="panel"><h3>発生率の比較<small>${r.finished?'期間終了':'途中経過'}・同曜日 ${r.pairs}組</small></h3>
+    <p>${r.item} ／ ${esc(opportunities[x.trial.key])}</p>
+    <div class="kv"><span>前週</span><b>${rate(r.beforeCount,r.beforeTotal)}</b></div>
+    <div class="kv"><span>実施週</span><b>${rate(r.afterCount,r.afterTotal)}</b></div>
+    <p><b>${r.points==null?'比較待ち':r.points===0?'変化なし（小数第2位まで）':Math.abs(r.points)+'ポイント'+(r.points<0?'低下':'上昇')}</b></p>
+    <p class="note">両週とも件数と正の総数が揃った曜日だけを合算します。総数がない旧施策は次回から比較できます。日数や母数が少ない場合は再試行してください。</p>
+    <h3>記録の負担</h3><p>売上記録 ${r.closed}日中、件数入力 ${r.logged}日。追加時間の中央値 ${r.timed?num(r.medianSeconds,1)+'秒（'+r.timed+'日分）':'未測定'}。</p>
+    <a class="lnk" href="#/close">締めで件数・総数・秒数を記録</a></div>`;
+}
+function exportPilot(x){
+  const r=pilotResult(x);
+  const data={形式:'店舗検証 v1',種別:mode==='demo'?'デモ':'端末記録',項目:r.item,期間終了:r.finished,
+    比較曜日数:r.pairs,前週件数:r.beforeCount,前週総数:r.beforeTotal,実施件数:r.afterCount,実施総数:r.afterTotal,
+    発生率差ポイント:r.points,売上記録日数:r.closed,件数記録日数:r.logged,計測日数:r.timed,追加秒数中央値:r.medianSeconds,
+    提示月額円:r.fee,継続意向:r.intent};
+  download('店舗検証_集計のみ.json',JSON.stringify(data,null,2),'application/json');
+}
 function trialCheck(x){
   const t=x.trial;
   if(!t)return '';
@@ -1368,7 +1439,7 @@ function vExpForm(id,tplKey){const isNew=id==='new',x=isNew?Object.assign({id:''
   ${!x.trial&&res&&(res.days||m==='other')?`<div class="panel"><h3>成果<small>${res.days}日分の記録から</small></h3><div class="kpis"><div class="kv"><span>${MET[m][0]}（実績）</span><b>${fmtMet(m,res.actual)}</b></div><div class="kv"><span>目標</span><b>${x.goal?fmtMet(m,+x.goal):'―'}</b>${ach!=null?`<em class="${ach>=1?'up':'down'}">達成率 ${pct(ach)}</em>`:''}</div>
     <div class="kv"><span>いつもとの差</span><b class="${res.lift>=0?'up':'down'}">${res.lift==null?'―':(res.lift>=0?'+':'')+fmtMet(m,res.lift)}</b><em class="muted">記録日のみ直前4週の同じ曜日と比較。項目に欠測があれば集計保留。差は施策以外の影響も含みます</em></div>${x.cost?`<div class="kv"><span>費用</span><b>${yen(+x.cost)}</b>${m==='sales'&&res.lift!=null?`<em class="${res.lift-x.cost>=0?'up':'down'}">差し引き ${yen(res.lift-x.cost)}</em>`:''}</div>`:''}</div>
     ${m==='sales'&&res.lift!=null&&x.cost?'<p class="note">差し引きは売上ベースです。利益で見るなら、増えた売上から原価分を引いて考えます。</p>':''}</div>`:''}
-  ${trialCheck(x)}
+  ${trialCheck(x)}${x.trial?pilotPanel(x):''}
   <div class="panel" data-form="exp" id="expform" data-id="${x.id}"><div class="field"><label for="x-name">施策名</label><input id="x-name" value="${esc(x.name)}" placeholder="例：宮崎ゆかりナイト 11月"></div>
     <div class="field"><label for="x-hypo">仮説<span class="hint">〜すれば、〜が増える</span></label><textarea id="x-hypo">${esc(x.hypo)}</textarea></div>
     <div class="grid2"><div class="field"><label for="x-start">開始日</label><input type="date" id="x-start" ${x.trial?'readonly':''} value="${x.start||''}"></div><div class="field"><label for="x-end">終了日</label><input type="date" id="x-end" ${x.trial?'readonly':''} value="${x.end||''}"></div></div>
@@ -1376,6 +1447,12 @@ function vExpForm(id,tplKey){const isNew=id==='new',x=isNew?Object.assign({id:''
     <div class="grid2"><div class="field"><label for="x-goal">目標値<span class="hint">期間合計</span></label><input id="x-goal" type="number" inputmode="numeric" value="${x.goal??''}" placeholder="例：300000"></div><div class="field"><label for="x-cost">費用（円）</label><input id="x-cost" type="number" inputmode="numeric" value="${x.cost??''}" placeholder="例：15000"></div></div>
     <div class="field"><label for="x-manual">実績の手入力<span class="hint">「その他」で測る場合（LINE登録数など）</span></label><input id="x-manual" type="number" inputmode="numeric" value="${x.manual??''}"></div>
     </div>${chooser('x-decision','次の判断',['検討中','続ける','変更する','やめる'],x.decision)}<div class="field"><label for="x-review">振り返り<span class="hint">目標との差、次にどうするか</span></label><textarea id="x-review" placeholder="例：参加者は目標を超えたが、本店への再来店は2組だけ。次回は特典カードを渡す">${esc(x.review||'')}</textarea></div>
+    ${x.trial?`<h3>継続意向（任意）</h3>
+    <p class="note">試した機能にいくらなら払えるか、利用者本人に聞いた結果だけを記録します。課金や契約は発生しません。</p>
+    <div class="field"><label for="x-fee">提示した月額（円）</label><input id="x-fee" type="number" inputmode="numeric" min="1" max="999999" value="${positive(x.fee)?x.fee:''}"></div>
+    ${chooser('x-intent','この価格で翌月も使いたいですか',intent,x.intent)}
+    <p class="note">保存する集計は項目、期間終了の有無、前後の件数と総数、発生率差、入力日数・時間、提示額と回答のみ。顧客名、店名、売上、残高、自由記述は含みません。</p>
+    <button class="btn ghost block" data-act="pilotExport" data-id="${esc(x.id)}">検証結果だけを保存（JSON）</button>`:''}
     <p class="note" id="exp-st">${isNew?'施策名を入れると自動で保存されます。':'入力した内容は自動で保存されています。'}</p>
     ${isNew?'':`<button class="btn danger block" style="margin-top:10px" data-act="delExp" data-id="${x.id}">この施策を削除</button>`}</div>`;}
 
@@ -1397,7 +1474,7 @@ function vClose(){const date=validDay(R[1])?R[1]:bizDate(),e=S.days[date]||{},d=
     <div class="grid2"><div class="field"><label for="cl-sales">売上（円）</label><input id="cl-sales" type="number" inputmode="numeric" value="${e.sales??''}" placeholder="例：152000"></div>
     <div class="field"><label for="cl-guests">客数（人）</label><input id="cl-guests" type="number" inputmode="numeric" value="${e.guests??''}" placeholder="例：24"></div></div>
     <div class="field"><label for="cl-good">今日のいい話<span class="hint">キーボードのマイクで一言</span></label><textarea id="cl-good" placeholder="例：日南の方が同僚を3人連れてきてくれた">${esc(e.good||'')}</textarea></div>
-    ${issueInputs(e)}<p class="note" id="close-st">${e.sales!=null?'この日は記録済みです。直すと自動で保存されます。':'売上を入れた時点で自動で保存されます。'}</p>
+    ${issueInputs(e)}${pilotInputs(e)}<p class="note" id="close-st">${e.sales!=null?'この日は記録済みです。直すと自動で保存されます。':'売上を入れた時点で自動で保存されます。'}</p>
     <div class="btns"><a class="btn" href="#/home">完了</a><a class="btn ghost" href="#/entry/sales/${date}">組数・天気も入れる</a></div></div>
   <div class="panel"><h3>今月の入力<small>${m.replace('-','年')}月</small></h3><p style="margin:0;font-size:15px"><b style="font-size:22px" id="close-done">${done}</b>日 入力済み（月の営業日 ${biz}日）</p>
     <p class="note">今日来店を記録したお客様：${vis}人。お客様のページで「今日来店した」を押すと、来たきっかけも1タップで残せます。</p></div>`;}
@@ -1479,7 +1556,7 @@ const SAVERS={
     t.id=id;upsert('talks',t);setSt('talk-st','自動で保存しました');setSt('talk-count',`今日は${S.talks.filter(x=>x.date===today()).length}組記録済みです。分析は「お客さん」の「会話の分析」で見られます。`);},
   close(){const date=val('cl-date'),old=S.days[date]||{},sales=nn(val('cl-sales'));if(!date)return;
     if(sales==null&&old.sales==null){setSt('close-st','売上を入れた時点で自動で保存されます。');return;}
-    putDay(date,Object.assign({},old,{sales:sales??old.sales,guests:nn(val('cl-guests')),good:val('cl-good').trim(),issues:readIssues(old.issues)}));
+    putDay(date,Object.assign({},old,{sales:sales??old.sales,guests:nn(val('cl-guests')),good:val('cl-good').trim(),...readPilot(readIssues(old.issues),old)}));
     const g=nn(val('cl-guests')),sl=sales??old.sales,cd=document.getElementById('close-done');if(cd)cd.textContent=monthEntries(date.slice(0,7)).filter(x=>x.sales!=null).length;setSt('close-st',g?`自動で保存しました。客単価 ${yen(sl/g)}`:'自動で保存しました。');},
   day(){const date=val('f-date'),sales=nn(val('f-sales')),guests=nn(val('f-guests'));if(!date)return;
     if(sales==null){setSt('day-st',S.days[date]?'売上が空欄のため、前の値のまま保存されています。':'売上を入れた時点で自動で保存されます。');return;}
@@ -1503,7 +1580,7 @@ const SAVERS={
     if(!name){setSt('exp-st',id?'施策名が空欄のため、前の名前のまま保存されています。':'施策名を入れると自動で保存されます。');return;}
     const s=val('x-start'),e=val('x-end');if(s&&e&&e<s){setSt('exp-st','終了日が開始日より前になっています。');return;}
     if(!id){id=uid();form.dataset.id=id;R=['exp',id];}
-    upsert('exps',{...S.exps.find(x=>x.id===id),decision:+val('x-decision'),id,name,hypo:val('x-hypo').trim(),start:s,end:e,pillar:val('x-pillar'),metric:val('x-metric'),goal:nn(val('x-goal')),cost:nn(val('x-cost')),manual:nn(val('x-manual')),review:val('x-review').trim()});setSt('exp-st','自動で保存しました。');},
+    upsert('exps',{...S.exps.find(x=>x.id===id),...(document.getElementById('x-intent')?{fee:document.getElementById('x-fee').validity.valid?nn(val('x-fee')):null,intent:+val('x-intent')}:{}),decision:+val('x-decision'),id,name,hypo:val('x-hypo').trim(),start:s,end:e,pillar:val('x-pillar'),metric:val('x-metric'),goal:nn(val('x-goal')),cost:nn(val('x-cost')),manual:nn(val('x-manual')),review:val('x-review').trim()});setSt('exp-st','自動で保存しました。');},
 };
 const timers={};
 function queueSave(form){clearTimeout(timers[form]);timers[form]=setTimeout(()=>{delete timers[form];try{SAVERS[form]();}catch(e){console.error(e);}},350);}
@@ -1530,6 +1607,15 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Enter'){const el=ev.target
 /* ============ ボタン ============ */
 document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-act]');if(!el||el.closest('#modal-root'))return;const act=el.dataset.act;
   const A={
+    pilotExport(){
+      const fee=document.getElementById('x-fee');
+      if(!fee.reportValidity())return;
+      if(+val('x-intent')>=3&&!positive(+fee.value))return toast('有料の回答には提示した月額を入力してください');
+      if(!val('x-name').trim())return toast('施策名を入力してください');
+      flushForms();
+      const x=S.exps.find(x=>x.id===el.dataset.id);
+      if(x?.trial)exportPilot(x);
+    },
     matchLine(){
       const book=S.settings.book,x=book.lines.find(l=>l.id===el.dataset.id);if(!x||x.done)return;
       x.done=true;x.moved=false;saveWork();
@@ -1559,6 +1645,7 @@ document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-a
       const id=uid(),a=S.settings.returns?.[key];
       upsert('exps',{id,name:r.label+'を減らす',hypo:r.action,start:shiftDay(date,1),end:shiftDay(date,7),
         pillar:'p3',metric:'other',cost:a?.cost??null,review:'',trial:{key,before:r.count/r.days,days:r.days,assumption:a,
+          bases:Array.from({length:7},(_,i)=>S.days[shiftDay(date,i-6)]?.bases?.[key]??null),
           baseline:Array.from({length:7},(_,i)=>S.days[shiftDay(date,i-6)]?.issues?.[key]??null)}});
       go('exp/'+id);
     },
