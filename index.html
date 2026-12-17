@@ -309,6 +309,12 @@ nav.bn a.add .ic svg{width:22px;height:22px}
 .reach .sb{font-size:13px;color:var(--sub);margin-bottom:8px}
 .reach .draft{width:100%;font:inherit;font-size:14px;line-height:1.6;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--paper);color:var(--ink)}
 .reach.sent{opacity:.45;transition:opacity .4s}
+ .worktabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:4px;background:var(--sea-wash);border-radius:14px;margin-bottom:16px}
+.worktabs a{text-align:center;padding:12px 0;font-weight:700;font-size:clamp(12px,3.5vw,15px);color:var(--sea)}
+.worktabs [aria-current]{background:var(--card);border-radius:10px;box-shadow:var(--shadow)}
+.workrow{display:block;overflow-wrap:anywhere;border-top:1px solid var(--line);padding:14px 0;line-height:1.65}
+.workform{margin-block:12px}.panel[data-work] input{min-width:0;max-width:100%}
+.panel details+button{margin-top:12px}
 </style>
 </head>
 <body>
@@ -551,6 +557,192 @@ function readIssues(old){
   setSt('issue-warning',invalid?'0〜9999の整数で入力してください。範囲外や小数の項目は保存されません。':'');
   return values;
 }
+// 営業日の記録のみを使う。未入力と実績0円は分ける。
+const shiftDay=(s,n)=>{const d=toDate(s);d.setDate(d.getDate()+n);return iso(d)};
+const validDay=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&iso(toDate(s))===s;
+const cashNum=n=>Number.isSafeInteger(n)&&Math.abs(n)<=99999999999;
+const positive=n=>cashNum(n)&&n>0;
+const avg=a=>a.reduce((v,x)=>v+x,0)/a.length;
+function outlook(rows,settings,date){
+  const month=date.slice(0,7);
+  const sales=rows.filter(e=>validDay(e.date)&&e.date<=date&&e.date.startsWith(month)&&cashNum(e.sales)&&e.sales>=0);
+  const total=sales.reduce((v,e)=>v+e.sales,0),count=sales.length;
+  const left=settings.bizDays-count;
+  const last=new Date(toDate(date).getFullYear(),toDate(date).getMonth()+1,0).getDate();
+  const possible=last-toDate(date).getDate()+(sales.some(e=>e.date===date)?0:1);
+  const target=positive(settings.target)?settings.target:null;
+  const remaining=positive(settings.bizDays)&&left>=0&&left<=possible?left:null;
+  const forecast=remaining===null||(!count||count<3&&remaining>0)?null:Math.round(total+total/count*remaining);
+  return {total,count,remaining,forecast,target,gap:target&&forecast!=null?target-forecast:null,
+    daily:target&&remaining?Math.max(0,Math.ceil((target-total)/remaining)):null};
+}
+// 曜日ダミーのリッジ回帰。全体平均へ縮める強さを時系列検証で選択する。
+function weekdayFit(rows){
+  const mean=avg(rows.map(e=>e.sales));
+  const groups=Array.from({length:7},()=>[]);
+  rows.forEach(e=>groups[toDate(e.date).getDay()].push(e.sales));
+  return (day,k)=>{const a=groups[day];return !a.length||k===Infinity?mean:(avg(a)*a.length+k*mean)/(a.length+k)};
+}
+function learn(rows,date){
+  const data=rows.filter(e=>validDay(e.date)&&e.date>=shiftDay(date,-84)&&e.date<date&&cashNum(e.sales)&&e.sales>=0).sort((a,b)=>a.date.localeCompare(b.date));
+  if(data.length<21)return {n:data.length};
+  const train=data.slice(0,-7),check=data.slice(-7),fit=weekdayFit(train);
+  const scores=[Infinity,4,1,0].map(k=>({k,err:avg(check.map(e=>Math.abs(e.sales-fit(toDate(e.date).getDay(),k))))}));
+  const base=scores[0].err,best=scores.sort((a,b)=>a.err-b.err)[0],finalFit=weekdayFit(data);
+  const estimates=WD.map((label,i)=>({label,n:data.filter(e=>toDate(e.date).getDay()===i).length,value:Math.round(finalFit(i,best.k))})).filter(x=>x.n>=3).sort((a,b)=>a.value-b.value);
+  return {n:data.length,base:Math.round(base),error:Math.round(best.err),estimates,
+    weak:best.err<base&&estimates.length>=2&&estimates[0].value<estimates.at(-1).value?estimates[0]:null};
+}
+function priority(rows,assumptions,end){
+  const recent=rows.filter(x=>validDay(x.date)&&x.date>=shiftDay(end,-6)&&x.date<=end);
+  return issues.map(([key,label,action])=>{
+    const counts=recent.map(e=>e.issues?.[key]).filter(validCount);
+    const count=counts.reduce((s,n)=>s+n,0),a=assumptions?.[key]||{};
+    const known=counts.length&&positive(a.unit)&&positive(a.chance)&&a.chance<=100&&positive(a.margin)&&a.margin<=100&&positive(a.effort)&&a.effort<=5&&cashNum(a.cost)&&a.cost>=0;
+    const gain=known?Math.round(count*a.unit*a.chance/100):null;
+    const net=known?Math.round(gain*a.margin/100)-a.cost:null;
+    return {key,label,action,count,days:counts.length,gain,net,score:known?net/a.effort:null};
+  }).sort((a,b)=>(b.score??-Infinity)-(a.score??-Infinity)||b.count-a.count);
+}
+function cashPlan(book,date){
+  const lines=(Array.isArray(book.lines)?book.lines:[]).filter(x=>x&&validDay(x.date)&&positive(x.amount)&&['in','out'].includes(x.kind))
+    .sort((a,b)=>a.date.localeCompare(b.date)||Number(a.kind==='in')-Number(b.kind==='in'));
+  const known=cashNum(book.balance)&&validDay(book.asOf)&&book.asOf<=date;
+  let balance=known?book.balance:null,low=balance,first=balance<0?book.asOf:null;
+  const ledger=lines.map(x=>{
+    if(!x.done&&known){
+      balance+=x.kind==='in'?x.amount:-x.amount;
+      if(balance<low)low=balance;
+      if(balance<0&&!first)first=x.date<book.asOf?book.asOf:x.date;
+    }
+    return {...x,after:x.done?null:balance};
+  });
+  return {ledger,low,first,balance,late:lines.filter(x=>!x.done&&x.date<date).length};
+}
+const stages=['対象外','紹介待ち','紹介済み','二代目が対応済み'];
+const permits=['未確認','案内を希望','連絡停止'];
+const pendingCustomers=()=>S.custs.filter(c=>[1,2].includes(c.stage)).sort((a,b)=>(a.follow||'9999').localeCompare(b.follow||'9999'));
+function chooser(id,title,labels,index){
+  return `<div class="field"><label for="${id}">${title}</label><select id="${id}">${labels.map((s,i)=>`<option value="${i}" ${index===i?'selected':''}>${s}</option>`).join('')}</select></div>`;
+}
+function transferInputs(c){
+  return `<h3>常連さんの引き継ぎ</h3><div class="grid2">${chooser('c-stage','初代からの紹介',stages,c.stage)}${chooser('c-permit','販促の連絡',permits,c.permit)}</div>
+  <div class="field"><label for="c-follow">店内で確認する日</label><input id="c-follow" type="date" value="${esc(c.follow)}"></div>
+  <div class="field"><label for="c-next">次にすること</label><input id="c-next" maxlength="100" placeholder="例：次回は二代目からご挨拶" value="${esc(c.next)}"></div>
+  <p class="note">声かけ候補には案内を希望する方だけ表示します。連絡の希望はご本人に確認してください。</p>`;
+}
+function workbench(){
+  const rows=entries(),date=bizDate(),f=outlook(rows,S.settings,date),book=S.settings.book||{};
+  const cash=cashPlan(book,today()),rank=priority(rows,S.settings.returns,date),people=pendingCustomers();
+  const tabs={plan:'経営診断',impact:'改善順位',funds:'資金繰り',pass:'引き継ぎ'};
+  const tab=Object.hasOwn(tabs,R[1])?R[1]:'plan';
+  const head=`<a class="back" href="#/home">‹ ホーム</a>${demoBar()}<div class="phead"><h1>経営ノート</h1><p>${date} 営業日までの記録をもとに、次の一手を決めます。</p></div>
+    <nav class="worktabs">${Object.entries(tabs).map(([k,v])=>`<a href="#/work/${k}" ${k===tab?'aria-current="page"':''}>${v}</a>`).join('')}</nav>`;
+  if(tab==='impact')return head+impactView(rank);
+  if(tab==='funds')return head+fundsView(book,cash);
+  if(tab==='pass')return head+`<div class="panel"><h3>初代から二代目へ<small>対応済み ${S.custs.filter(c=>c.stage===3).length}人</small></h3>
+    <p>紹介待ち・紹介済み ${people.length}人</p>${people.map(c=>`<a class="workrow" href="#/cust/${esc(c.id)}"><b>${esc(c.name)}　${stages[c.stage]}</b><br>${esc(c.next||'次の行動を決める')}<br><small class="${c.follow&&c.follow<=today()?'down':'muted'}">${esc(c.follow||'確認日未定')}　${permits[c.permit]||permits[0]}</small></a>`).join('')}
+    <p class="note">台帳の「常連さんの引き継ぎ」で紹介状況と次の行動を設定すると、確認日の早い順でここに並びます。</p><a class="btn" href="#/cust">台帳を開く</a></div>`;
+  const model=learn(rows,date),top=rank.find(x=>x.net>0);
+  const wait=S.exps.filter(x=>expStatus(x).k==='wait');
+  const tasks=[];
+  if(cash.late||cash.first)tasks.push(['funds',`期限超過 ${cash.late}件。${cash.first?cash.first+' に不足の可能性。':''}支払状況を照合する`]);
+  if(wait.length)tasks.push(['review',`終了した施策 ${wait.length}件を振り返る`]);
+  if(people.some(c=>c.follow&&c.follow<=today()))tasks.push(['pass','確認日を迎えた常連さんの引き継ぎを確認する']);
+  if(top)tasks.push(['impact',`${top.label}の対策を検討する（7日分の差引見込 ${yen(top.net)}）`]);
+  if(!tasks.length)tasks.push(['impact','記録した課題を一つ選び、改善効果を試算する']);
+  return head+`<section class="hero"><div class="k">今月の着地予測　／　${f.count}日記録</div><h2>${f.forecast==null?'予測を保留中':yen(f.forecast)}</h2>
+    <p>実績 ${yen(f.total)}　目標 ${yen(f.target)}</p><p>${f.gap==null?'':f.gap>0?'あと '+yen(f.gap)+' の見込み不足':'目標以上の見込み'}${f.daily!=null?'　必要日販 '+yen(f.daily):''}</p></section>
+    <div class="panel"><h3>優先して確認</h3>${tasks.map(([k,t])=>`<a class="workrow" href="#/${k==='review'?'p/p6/list':'work/'+k}">${t} ›</a>`).join('')}
+    <p class="note">実績の平均日販 × 予定営業日数。残り${f.remaining??'―'}日。未入力があるとずれます。3日未満は営業完了時のみ表示。残日数が暦と合わない場合は入力を確認してください。</p>
+    <div class="btns"><a class="btn small ghost" href="#/settings">目標・営業日数</a><a class="btn small ghost" href="#/close">今日の締め</a></div></div>
+    <div class="panel"><h3>AI診断・曜日別の売上<small>端末内で学習</small></h3>
+    ${model.error==null?`<p>学習用の実績 ${model.n} / 21日。直近84日間の営業日を記録してください。当日は除きます。</p>`:
+    `<p>${model.weak?`<b>${model.weak.label}曜</b>の見込みが最も低いです。空席があれば、この曜日だけの企画を試し、同じ曜日の粗利を比べましょう。`:'曜日による差を判断する材料が足りません。曜日を絞る提案は保留します。'}</p>
+    ${model.estimates.map(e=>`<div class="kv"><span>${e.label}曜</span><b>${yen(e.value)}</b><em class="muted">${e.n}日分</em></div>`).join('')}
+    <p class="note">過去${model.n}日分で曜日別の回帰モデルを学習。直近7記録日の選定時の平均絶対誤差は${yen(model.error)}、単純平均は${yen(model.base)}。3回以上記録した曜日を表示。祝日や貸切は区別しません。</p>
+    ${model.weak?'<a class="btn small" href="#/exp/new/weekday">曜日の施策を作る</a>':''}`}
+    <p class="note">曜日診断と月の着地予測は別計算です。売上低下の原因は店頭で確かめてください。</p></div>`;
+}
+function amountField(id,title,value,min=0,max=99999999999){
+  return `<div class="field"><label for="${id}">${title}</label><input id="${id}" type="number" inputmode="${min<0?'text':'numeric'}" min="${min}" max="${max}" required value="${esc(value)}"></div>`;
+}
+function impactView(rank){
+  return `<div class="panel"><h3>直近7日の改善余地</h3><p class="note">回復売上＝件数 × 1件の売上 × 回復見込率。差引＝回復売上 × 粗利率 − 7日分の対策費。差引を難易度で割った値の高い順です。件数は入力日のみ。重複があるため合算しません。</p>
+  <p class="note">すべて仮説です。深刻な苦情や安全上の問題は順位にかかわらず即時対応してください。</p><a class="lnk" href="#/close">今日の件数を記録する</a></div>`+
+  rank.map((r,i)=>{
+    const a=S.settings.returns?.[r.key]||{};
+    return `<div class="panel"><h3>${r.score==null?'':(i+1)+'位　'}${r.label}<small>${r.days?r.count+'件／'+r.days+'日入力':'未記録'}</small></h3>
+      <p>${r.action}。</p>${r.net==null?'<p class="note">件数と条件を入力すると試算できます。</p>':`<p>回復売上 ${yen(r.gain)}　差引 <b>${yen(r.net)}</b><br>優先度 ${num(r.score,1)}　${r.net<=0?'費用を見直しましょう':''}</p>`}
+      <details><summary>試算条件を設定</summary><form class="workform" data-work="${r.key}"><div class="grid2">
+      ${amountField('unit-'+r.key,'1件の売上（円）',a.unit,1)}
+      ${amountField('chance-'+r.key,'回復見込率（%）',a.chance,1,100)}
+      ${amountField('margin-'+r.key,'粗利率（%）',a.margin,1,100)}
+      ${amountField('cost-'+r.key,'対策費（円）',a.cost)}
+      ${amountField('effort-'+r.key,'難易度 1易〜5難',a.effort,1,5)}</div>
+      <button class="btn small">保存して並べ替える</button></form></details>
+      ${r.days&&r.count?`<button class="btn ghost small" data-act="trial" data-key="${r.key}">明日から7日間試す</button>`:''}</div>`;
+  }).join('')+'<a class="btn" href="#/p/p6/list">施策と結果を見る</a>';
+}
+function fundsView(book,cash){
+  return `<section class="hero"><div class="k">予定反映後の最低残高</div><h2>${cash.low===null?'残高を設定してください':yen(cash.low)}</h2>
+  <p>${cash.first?'不足見込 '+cash.first+'　':''}期限を過ぎた未処理 ${cash.late}件</p></section>
+  <form class="panel" data-work="balance"><h3>口座の基準残高</h3>
+  ${amountField('balance','残高（円）',book.balance,-99999999999)}
+  <div class="field"><label for="asof">残高の確認日</label><input id="asof" type="date" required max="${today()}" value="${validDay(book.asOf)?book.asOf:today()}"></div>
+  <p class="note">未処理の全予定を反映します。期限超過分は先に、同日の支払いは入金より先に計算します。実際の口座と照合し、差額を確認してください。「残高に反映」は実際の入出金後に押します。すでに残高に含む場合は「照合のみ」を押してください。</p>
+  <button class="btn small">残高を保存</button></form>
+  <form class="panel" data-work="line"><h3>予定を追加</h3>
+  <div class="field"><label for="subject">項目（口座番号は入力不要）</label><input id="subject" maxlength="40" required pattern=".*\\S.*" placeholder="例：家賃"></div>
+  <div class="grid2">${chooser('kind','区分',['支払','入金'],0)}${amountField('amount','金額（円）','',1)}</div>
+  <div class="field"><label for="due">予定日</label><input id="due" type="date" required value="${today()}"></div>
+  <button class="btn small">予定を追加</button></form>
+  <div class="panel"><h3>入出金一覧<small>最終見込 ${yen(cash.balance)}</small></h3>
+  ${cash.ledger.map(x=>`<div class="workrow"><b>${esc(x.subject)}　${x.kind==='in'?'+':'−'}${yen(x.amount)}</b>
+  <p class="${x.after<0||!x.done&&x.date<today()?'down':'muted'}">${x.date}　${x.done?'処理済み':(x.date<today()?'期限超過　':'')+'見込残高 '+yen(x.after)}</p>
+  <button class="btn small ghost" data-act="settle" data-id="${esc(x.id)}">${x.done?'未処理に戻す':'残高に反映'}</button>
+  ${x.done?'':`<button class="btn small ghost" data-act="matchLine" data-id="${esc(x.id)}">照合のみ</button>`}
+  <button class="btn small ghost" data-act="dropLine" data-id="${esc(x.id)}">削除</button></div>`).join('')||'予定はまだありません。'}
+  <p class="note">決済や振込は行いません。残高・予定はこの端末とJSONバックアップに含まれます。</p></div>`;
+}
+function saveWork(){
+  saveAll();render();toast(mode==='demo'?'デモに反映しました':storageOK?'保存しました':'端末に保存できませんでした');
+}
+document.addEventListener('submit',ev=>{
+  const kind=ev.target.dataset.work;if(!kind)return;
+  ev.preventDefault();
+  const settings=S.settings,book=settings.book||{};
+  if(kind==='balance')settings.book={...book,asOf:val('asof'),balance:+val('balance'),
+    lines:(book.lines||[]).map(x=>({...x,moved:false}))};
+  else if(kind==='line'){
+    const line={id:uid(),subject:val('subject').trim(),amount:+val('amount'),kind:val('kind')==='1'?'in':'out',date:val('due'),done:false};
+    settings.book={...book,lines:[...(book.lines||[]),line]};
+  }else if(issues.some(([k])=>k===kind)){
+    const a=Object.fromEntries(['unit','chance','margin','effort','cost'].map(k=>[k,+val(k+'-'+kind)]));
+    settings.returns={...settings.returns,[kind]:a};
+  }
+  saveWork();
+});
+function trialCheck(x){
+  const t=x.trial;
+  if(!t)return '';
+  const paired=[];
+  for(let i=0;i<7;i++){
+    const day=shiftDay(x.start,i),before=t.baseline?.[i],after=S.days[day]?.issues?.[t.key];
+    if(day<=bizDate()&&validCount(before)&&validCount(after))paired.push(before-after);
+  }
+  const diff=paired.reduce((a,b)=>a+b,0),a=t.assumption;
+  const complete=paired.length===t.days&&t.days>0&&bizDate()>x.end;
+  const estimate=complete&&a?Math.round(diff*a.unit*a.chance*a.margin/10000)-a.cost:null;
+  return `<div class="panel"><h3>7日間の実験<small>目標は件数の減少</small></h3>
+  <p>前週の平均 ${num(t.before,2)}件／日。今日の締めで対策後の件数を記録してください。発生しなかった日は0を入力します。</p>
+  <p>前週と比べられる曜日 ${paired.length} / ${num(t.days)}日</p>
+  <b>${paired.length?(diff===0?'件数に変化なし':Math.abs(diff)+'件'+(diff>0?'減少':'増加')):'比較待ち'}</b>
+  <p class="note">${estimate!=null?'開始時の仮定による差引 '+yen(estimate)+'。':'期間終了後、前週に記録した全曜日の実績と開始時の試算条件が揃うと差引を表示します。'}前後で記録のある同じ曜日だけを比較。客数の変化もあるため因果は断定できません。</p>
+  ${a?`<p class="note">開始時の条件　1件 ${yen(a.unit)}・回復 ${num(a.chance)}%・粗利 ${num(a.margin)}%・費用 ${yen(a.cost)}</p>`:''}
+  <a class="btn small ghost" href="#/close">今日の締めへ</a>
+  ${bizDate()>x.end?'<a class="btn small ghost" href="#/work/impact">次の実験を計画</a>':''}</div>`;
+}
 function issuePanel(){
   const end=bizDate(),d=toDate(end);
   d.setDate(d.getDate()-6);
@@ -770,7 +962,7 @@ const isSleeping=c=>isRegular(c)&&(daysAgo(lastSeen(c))??0)>=60;
 function custCycle(c){const v=custVisits(c);if(v.length<2)return null;const g=[];for(let i=1;i<v.length;i++)g.push((toDate(v[i])-toDate(v[i-1]))/864e5);
   g.sort((a,b)=>a-b);const m=g.length%2?g[(g.length-1)/2]:(g[g.length/2-1]+g[g.length/2])/2;return Math.max(7,Math.round(m));}
 const lastContact=c=>{const a=(c.contacts||[]).map(x=>x.date).sort();return a.length?a[a.length-1]:null;};
-function dueInfo(c){const cy=custCycle(c),since=daysAgo(lastSeen(c)),lc=lastContact(c);if(since==null)return null;
+function dueInfo(c){if(c.permit!==1)return null;const cy=custCycle(c),since=daysAgo(lastSeen(c)),lc=lastContact(c);if(since==null)return null;
   const quiet=lc&&daysAgo(lc)<Math.max(14,cy||0)&&lc>=lastSeen(c);
   if(bdayThisMonth(c)&&!(lc&&lc.slice(0,7)===today().slice(0,7)))return {kind:'bday',cy,since,why:'今月が誕生月'};
   if(quiet)return null;
@@ -808,6 +1000,7 @@ function render(){
     else if(R[0]==='report')html=vReport();
     else if(R[0]==='help')html=vHelp();
     else if(R[0]==='settings')html=vSettings();
+    else if(R[0]==='work')html=workbench();
     else if(R[0]==='close')html=vClose();
     else if(R[0]==='reach')html=vReach();
     else if(R[0]==='exp')html=vExpForm(R[1],R[2]);
@@ -833,7 +1026,7 @@ function vHome(){
   const nx=nextActions(4),m=ymOf(new Date()),st=stats(monthEntries(m)),pv=stats(monthEntries(prevYm(m)));
   const running=S.exps.filter(x=>expStatus(x).k==='run').length,waiting=S.exps.filter(x=>expStatus(x).k==='wait').length;
   const weekTalks=S.talks.filter(t=>(daysAgo(t.date)??99)<7).length,sleep=S.custs.filter(isSleeping).length;
-  const hasData=Object.keys(S.days).length||S.talks.length||S.custs.length;
+  const hasData=S.settings.book||S.settings.returns||Object.keys(S.days).length||S.talks.length||S.custs.length;
   const needBackup=mode!=='demo'&&hasData&&(Date.now()-(pref.lastBackup||0))>7*864e5;
   const tabWarn=mode!=='demo'&&hasData&&!STANDALONE&&!IN_APP&&IS_IOS;
   const first=nx[0];
@@ -844,7 +1037,7 @@ function vHome(){
   (needBackup?`<div class="banner"><span>${pref.lastBackup?'最後のバックアップから1週間以上たちました。':'まだバックアップがありません。'}端末の故障や機種変更に備えて保存しておきましょう。</span><button class="btn small" data-act="backup">保存する</button></div>`:'')+
   (tabWarn?`<div class="banner warn"><span><b>Safariのタブで開いています。</b>iPhoneはしばらく開かないと、ここの記録が消えることがあります。まずバックアップを保存してください。</span><button class="btn small" data-act="backup">保存する</button></div>`:'')+
   (mode!=='demo'&&S.custs.some(c=>c.needName)?`<div class="banner"><span>名刺だけ登録した方が${S.custs.filter(c=>c.needName).length}人います。忘れないうちにお名前を入れておきましょう。</span><a class="btn small" href="#/cust/f/noname">入れる</a></div>`:'')+
-  closeRow()+onboardCard()+todayCards()+reachRow()+hero+issuePanel()+reportRow()+`<div class="snap">
+  '<a class="btn block" href="#/work/plan">経営ノート　診断・改善・資金繰り ›</a>'+closeRow()+onboardCard()+todayCards()+reachRow()+hero+issuePanel()+reportRow()+`<div class="snap">
     <a class="stat" href="#/p/p1/month"><span>今月の日販</span><b>${st.days?man(st.avgSales):'―'}</b>${st.days?delta(st.avgSales,pv.avgSales):'<em class="muted">記録なし</em>'}</a>
     <a class="stat" href="#/cust/ana"><span>会話メモ</span><b>${S.talks.length}組</b><em class="muted">この7日で${weekTalks}組</em></a>
     <a class="stat" href="#/cust"><span>お客様台帳</span><b>${S.custs.length}人</b><em class="${sleep?'down':'muted'}">${sleep?`しばらく来ていない常連 ${sleep}人`:'名刺・常連さんを登録'}</em></a>
@@ -1092,7 +1285,7 @@ function custForm(c){c=c||{};
     <div class="field"><label for="c-bmonth">誕生月</label><select id="c-bmonth"><option value="">―</option>${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${+c.bmonth===i+1?'selected':''}>${i+1}月</option>`).join('')}</select></div></div>
     <div class="grid2"><div class="field"><label for="c-met">名刺交換・初対面の日</label><input type="date" id="c-met" value="${c.metAt||(c.id?'':today())}"></div>
     <div class="field"><label for="c-ref">紹介者</label><input id="c-ref" value="${esc(c.referrer||'')}" autocomplete="off"></div></div>
-    <div class="field"><label for="c-memo">メモ<span class="hint">話したこと、家族、仕事の話など</span></label><textarea id="c-memo">${esc(c.memo||'')}</textarea></div>
+    ${transferInputs(c)}<div class="field"><label for="c-memo">メモ<span class="hint">話したこと、家族、仕事の話など</span></label><textarea id="c-memo">${esc(c.memo||'')}</textarea></div>
     <div class="btns"><button class="btn ghost" data-act="photo" ${c.id?'':'disabled'}>${c.hasPhoto?'名刺・写真を撮り直す':'名刺・写真を撮る'}</button></div>
     <p class="note" id="cust-st">${c.id?'入力した内容は自動で保存されています。':'お名前を入れた時点で自動で保存されます。写真は保存後に撮れます。'}</p></div>`;}
 const PROV=/^名刺の方（\d+\/\d+）$/;
@@ -1155,7 +1348,7 @@ function vRepeatKpi(){const hist=Object.keys(S.months).filter(k=>S.months[k]&&S.
 const MET={sales:['売上','円'],guests:['客数','人'],newGuests:['新規客数','人'],other:['その他（手入力）','']};
 const EXT={event:{name:'交流会イベント',pillar:'p4',metric:'sales',hypo:'宮崎ゆかりの人が集まる交流会を開けば、新しいお客さんが増え、本店の常連につながる'},weekday:{name:'平日の企画',pillar:'p1',metric:'sales',hypo:'弱い曜日に限定の企画を出せば、その曜日の売上が全体平均に近づく'},
   review:{name:'口コミ強化週間',pillar:'p4',metric:'newGuests',hypo:'お会計時に口コミをお願いすれば、口コミが増え、Googleマップ経由の新規客が増える'},line:{name:'LINE登録キャンペーン',pillar:'p5',metric:'other',hypo:'登録特典を付けて全員に声かけすれば、1か月で友だちが大きく増える'}};
-function expStatus(x){const t=today();if(x.start&&t<x.start)return{k:'plan',l:'準備中'};if(!x.end||t<=x.end)return{k:'run',l:'実施中'};return (x.review||'').trim()?{k:'done',l:'完了'}:{k:'wait',l:'振り返り待ち'};}
+function expStatus(x){const t=x.trial?bizDate():today();if(x.start&&t<x.start)return{k:'plan',l:'準備中'};if(!x.end||t<=x.end)return{k:'run',l:'実施中'};return (x.review||'').trim()?{k:'done',l:'完了'}:{k:'wait',l:'振り返り待ち'};}
 function expResult(x){if(!x.start||!x.end)return null;const inP=entries().filter(e=>e.date>=x.start&&e.date<=x.end),from=toDate(x.start);from.setDate(from.getDate()-28);
   const base=entries().filter(e=>e.date>=iso(from)&&e.date<x.start),key=['sales','guests','newGuests'].includes(x.metric)?x.metric:null;let actual=null,expected=null;
   if(key){if(!inP.length||inP.some(e=>e[key]==null))return {days:inP.length,actual:null,expected:null,lift:null};actual=sum(inP,e=>e[key]);const bw={};base.forEach(e=>{if(e[key]==null)return;const w=toDate(e.date).getDay();(bw[w]=bw[w]||[]).push(e[key]);});let ok=true,ex=0;inP.forEach(e=>{const a=bw[toDate(e.date).getDay()];if(!a){ok=false;return;}ex+=a.reduce((p,c)=>p+c,0)/a.length;});expected=ok&&inP.length?ex:null;}
@@ -1167,21 +1360,22 @@ function vExpList(){const xs=S.exps.slice().sort((a,b)=>(b.start||'').localeComp
   if(!xs.length)return top+`<div class="panel empty"><p>まだ施策がありません。最初の1つは、11月の交流会のように日程が決まっているものがおすすめです。</p></div>`;
   return top+xs.map(x=>{const s=expStatus(x),r=expResult(x),m=x.metric||'sales',ach=r&&r.actual!=null&&x.goal?r.actual/x.goal:null;
     return `<a class="exp" href="#/exp/${x.id}"><div class="h"><div><b>${esc(x.name)}</b><div class="d">${x.start?md(x.start):'未定'}〜${md(x.end)}　${PM[x.pillar]?PM[x.pillar].n+'. '+PM[x.pillar].name:''}</div></div><span class="st ${s.k}">${s.l}</span></div>
-    ${r&&(r.days||m==='other')?`<div class="res"><div><span>${MET[m][0]}</span><b>${fmtMet(m,r.actual)}</b></div>${x.goal?`<div><span>目標比</span><b class="${ach>=1?'up':'down'}">${pct(ach)}</b></div>`:''}${r.lift!=null?`<div><span>いつもとの差</span><b class="${r.lift>=0?'up':'down'}">${r.lift>=0?'+':''}${fmtMet(m,r.lift)}</b></div>`:''}</div>`:''}</a>`;}).join('');}
+    ${x.trial?'<p class="note">7日間の件数比較　'+(['検討中','続ける','変更する','やめる'][x.decision]||'検討中')+'</p>':''}${!x.trial&&r&&(r.days||m==='other')?`<div class="res"><div><span>${MET[m][0]}</span><b>${fmtMet(m,r.actual)}</b></div>${x.goal?`<div><span>目標比</span><b class="${ach>=1?'up':'down'}">${pct(ach)}</b></div>`:''}${r.lift!=null?`<div><span>いつもとの差</span><b class="${r.lift>=0?'up':'down'}">${r.lift>=0?'+':''}${fmtMet(m,r.lift)}</b></div>`:''}</div>`:''}</a>`;}).join('');}
 function vExpForm(id,tplKey){const isNew=id==='new',x=isNew?Object.assign({id:'',name:'',pillar:'p4',metric:'sales',hypo:'',start:'',end:'',goal:null,cost:null,manual:null,review:''},EXT[tplKey]||{}):S.exps.find(e=>e.id===id);
   if(!x)return `<a class="back" href="#/p/p6/list">‹ 施策</a>`+emptyBox('この施策は見つかりませんでした。','#/p/p6/list','施策一覧へ');
   const res=isNew?null:expResult(x),m=x.metric||'sales',s=isNew?null:expStatus(x),ach=res&&res.actual!=null&&x.goal?res.actual/x.goal:null;
   return `<a class="back" href="#/p/p6/list">‹ 施策</a>${demoBar()}<div class="phead"><h1>${isNew?'施策を登録':esc(x.name)}</h1>${s?` <span class="st ${s.k}" style="vertical-align:4px">${s.l}</span>`:''}<p>${isNew?'施策名を入れた時点で自動で保存されます。先に目標を決めておくと、終わったときに成果を自動で計算します。':''}</p></div>
-  ${res&&(res.days||m==='other')?`<div class="panel"><h3>成果<small>${res.days}日分の記録から</small></h3><div class="kpis"><div class="kv"><span>${MET[m][0]}（実績）</span><b>${fmtMet(m,res.actual)}</b></div><div class="kv"><span>目標</span><b>${x.goal?fmtMet(m,+x.goal):'―'}</b>${ach!=null?`<em class="${ach>=1?'up':'down'}">達成率 ${pct(ach)}</em>`:''}</div>
+  ${!x.trial&&res&&(res.days||m==='other')?`<div class="panel"><h3>成果<small>${res.days}日分の記録から</small></h3><div class="kpis"><div class="kv"><span>${MET[m][0]}（実績）</span><b>${fmtMet(m,res.actual)}</b></div><div class="kv"><span>目標</span><b>${x.goal?fmtMet(m,+x.goal):'―'}</b>${ach!=null?`<em class="${ach>=1?'up':'down'}">達成率 ${pct(ach)}</em>`:''}</div>
     <div class="kv"><span>いつもとの差</span><b class="${res.lift>=0?'up':'down'}">${res.lift==null?'―':(res.lift>=0?'+':'')+fmtMet(m,res.lift)}</b><em class="muted">記録日のみ直前4週の同じ曜日と比較。項目に欠測があれば集計保留。差は施策以外の影響も含みます</em></div>${x.cost?`<div class="kv"><span>費用</span><b>${yen(+x.cost)}</b>${m==='sales'&&res.lift!=null?`<em class="${res.lift-x.cost>=0?'up':'down'}">差し引き ${yen(res.lift-x.cost)}</em>`:''}</div>`:''}</div>
     ${m==='sales'&&res.lift!=null&&x.cost?'<p class="note">差し引きは売上ベースです。利益で見るなら、増えた売上から原価分を引いて考えます。</p>':''}</div>`:''}
+  ${trialCheck(x)}
   <div class="panel" data-form="exp" id="expform" data-id="${x.id}"><div class="field"><label for="x-name">施策名</label><input id="x-name" value="${esc(x.name)}" placeholder="例：宮崎ゆかりナイト 11月"></div>
     <div class="field"><label for="x-hypo">仮説<span class="hint">〜すれば、〜が増える</span></label><textarea id="x-hypo">${esc(x.hypo)}</textarea></div>
-    <div class="grid2"><div class="field"><label for="x-start">開始日</label><input type="date" id="x-start" value="${x.start||''}"></div><div class="field"><label for="x-end">終了日</label><input type="date" id="x-end" value="${x.end||''}"></div></div>
-    <div class="grid2"><div class="field"><label for="x-pillar">取り組み</label><select id="x-pillar">${P.filter(p=>p.id!=='p6').map(p=>`<option value="${p.id}" ${p.id===x.pillar?'selected':''}>${p.n}. ${p.name}</option>`).join('')}</select></div><div class="field"><label for="x-metric">何で測るか</label><select id="x-metric">${Object.entries(MET).map(([k,v])=>`<option value="${k}" ${k===m?'selected':''}>${v[0]}</option>`).join('')}</select></div></div>
+    <div class="grid2"><div class="field"><label for="x-start">開始日</label><input type="date" id="x-start" ${x.trial?'readonly':''} value="${x.start||''}"></div><div class="field"><label for="x-end">終了日</label><input type="date" id="x-end" ${x.trial?'readonly':''} value="${x.end||''}"></div></div>
+    <div ${x.trial?'hidden':''}><div class="grid2"><div class="field"><label for="x-pillar">取り組み</label><select id="x-pillar">${P.filter(p=>p.id!=='p6').map(p=>`<option value="${p.id}" ${p.id===x.pillar?'selected':''}>${p.n}. ${p.name}</option>`).join('')}</select></div><div class="field"><label for="x-metric">何で測るか</label><select id="x-metric">${Object.entries(MET).map(([k,v])=>`<option value="${k}" ${k===m?'selected':''}>${v[0]}</option>`).join('')}</select></div></div>
     <div class="grid2"><div class="field"><label for="x-goal">目標値<span class="hint">期間合計</span></label><input id="x-goal" type="number" inputmode="numeric" value="${x.goal??''}" placeholder="例：300000"></div><div class="field"><label for="x-cost">費用（円）</label><input id="x-cost" type="number" inputmode="numeric" value="${x.cost??''}" placeholder="例：15000"></div></div>
     <div class="field"><label for="x-manual">実績の手入力<span class="hint">「その他」で測る場合（LINE登録数など）</span></label><input id="x-manual" type="number" inputmode="numeric" value="${x.manual??''}"></div>
-    <div class="field"><label for="x-review">振り返り<span class="hint">目標との差、次にどうするか</span></label><textarea id="x-review" placeholder="例：参加者は目標を超えたが、本店への再来店は2組だけ。次回は特典カードを渡す">${esc(x.review||'')}</textarea></div>
+    </div>${chooser('x-decision','次の判断',['検討中','続ける','変更する','やめる'],x.decision)}<div class="field"><label for="x-review">振り返り<span class="hint">目標との差、次にどうするか</span></label><textarea id="x-review" placeholder="例：参加者は目標を超えたが、本店への再来店は2組だけ。次回は特典カードを渡す">${esc(x.review||'')}</textarea></div>
     <p class="note" id="exp-st">${isNew?'施策名を入れると自動で保存されます。':'入力した内容は自動で保存されています。'}</p>
     ${isNew?'':`<button class="btn danger block" style="margin-top:10px" data-act="delExp" data-id="${x.id}">この施策を削除</button>`}</div>`;}
 
@@ -1195,7 +1389,7 @@ function vReach(){const L=dueList(),since=iso(new Date(Date.now()-56*864e5)),st=
     <p class="note" style="margin:4px 0 8px">送る前に内容を確認して、必要なら直してください。</p>
     <div class="btns"><button class="btn small" data-act="sendDraft" data-id="${c.id}">LINEで送る</button><button class="btn ghost small" data-act="copyDraft" data-id="${c.id}">コピー</button><button class="btn ghost small" data-act="contacted" data-id="${c.id}">連絡した</button></div></div>`).join('')
   :'<div class="panel empty"><p>今は声をかけたい人はいません。お客様のページで「今日来店した」を押していくと、いつもの来店間隔がわかり、ここに出てくるようになります。</p></div>'}`;}
-function vClose(){const date=R[1]||bizDate(),e=S.days[date]||{},d=toDate(date),m=date.slice(0,7);
+function vClose(){const date=validDay(R[1])?R[1]:bizDate(),e=S.days[date]||{},d=toDate(date),m=date.slice(0,7);
   const done=monthEntries(m).filter(x=>x.sales!=null).length,biz=S.settings.bizDays||26,vis=S.custs.filter(c=>(c.visits||[]).includes(date)).length;
   return `<a class="back" href="#/home">‹ ホーム</a>${demoBar()}<div class="phead"><h1>今日の締め</h1><p>閉店後に20秒。売上と客数、今日いちばんよかったことを残します。</p></div>
   <div class="panel" data-form="close"><h3>${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）<small>入力すると自動で保存</small></h3>
@@ -1300,7 +1494,7 @@ const SAVERS={
     const old=id?S.custs.find(x=>x.id===id)||{}:{};
     if(!id){id=uid();form.dataset.id=id;if(R[0]==='entry')R=['entry','cust',id];else R=['cust',id];const pb=form.querySelector('[data-act="photo"]');if(pb)pb.disabled=false;}
     upsert('custs',Object.assign({},old,{id,name,kana:val('c-kana').trim(),company:val('c-company').trim(),title:val('c-title').trim(),feature:val('c-feature').trim(),ctag:picked('ctag',form),seg:picked('seg',form),from:picked('from',form),
-      likes:picked('likes',form),dislikes:val('c-dislikes').trim(),bmonth:val('c-bmonth'),metAt:val('c-met'),referrer:val('c-ref').trim(),memo:val('c-memo').trim(),visits:old.visits||[],hasPhoto:!!old.hasPhoto,created:old.created||Date.now(),needName:!!old.needName&&name===old.name}));
+      likes:picked('likes',form),dislikes:val('c-dislikes').trim(),bmonth:val('c-bmonth'),metAt:val('c-met'),referrer:val('c-ref').trim(),memo:val('c-memo').trim(),stage:+val('c-stage'),permit:+val('c-permit'),follow:val('c-follow'),next:val('c-next').trim(),visits:old.visits||[],hasPhoto:!!old.hasPhoto,created:old.created||Date.now(),needName:!!old.needName&&name===old.name}));
     setSt('cust-st','自動で保存しました。');},
   fl(){const m=flMonth;putMonth(m,Object.assign({},S.months[m],{sales:nn(val('fl-sales')),food:nn(val('fl-food')),labor:nn(val('fl-labor'))}));},
   line(){const m=val('km')||kpiMonth;putMonth(m,Object.assign({},S.months[m],{line:nn(val('k-line'))}));},
@@ -1309,7 +1503,7 @@ const SAVERS={
     if(!name){setSt('exp-st',id?'施策名が空欄のため、前の名前のまま保存されています。':'施策名を入れると自動で保存されます。');return;}
     const s=val('x-start'),e=val('x-end');if(s&&e&&e<s){setSt('exp-st','終了日が開始日より前になっています。');return;}
     if(!id){id=uid();form.dataset.id=id;R=['exp',id];}
-    upsert('exps',{id,name,hypo:val('x-hypo').trim(),start:s,end:e,pillar:val('x-pillar'),metric:val('x-metric'),goal:nn(val('x-goal')),cost:nn(val('x-cost')),manual:nn(val('x-manual')),review:val('x-review').trim()});setSt('exp-st','自動で保存しました。');},
+    upsert('exps',{...S.exps.find(x=>x.id===id),decision:+val('x-decision'),id,name,hypo:val('x-hypo').trim(),start:s,end:e,pillar:val('x-pillar'),metric:val('x-metric'),goal:nn(val('x-goal')),cost:nn(val('x-cost')),manual:nn(val('x-manual')),review:val('x-review').trim()});setSt('exp-st','自動で保存しました。');},
 };
 const timers={};
 function queueSave(form){clearTimeout(timers[form]);timers[form]=setTimeout(()=>{delete timers[form];try{SAVERS[form]();}catch(e){console.error(e);}},350);}
@@ -1336,6 +1530,38 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Enter'){const el=ev.target
 /* ============ ボタン ============ */
 document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-act]');if(!el||el.closest('#modal-root'))return;const act=el.dataset.act;
   const A={
+    matchLine(){
+      const book=S.settings.book,x=book.lines.find(l=>l.id===el.dataset.id);if(!x||x.done)return;
+      x.done=true;x.moved=false;saveWork();
+    },
+    settle(){
+      const book=S.settings.book,x=book.lines.find(l=>l.id===el.dataset.id);if(!x)return;
+      if(!x.done&&!cashNum(book.balance))return toast('残高を設定してください');
+      if(!x.done||x.moved){
+        const next=book.balance+(x.kind==='in'?1:-1)*x.amount*(x.done?-1:1);
+        if(!cashNum(next))return toast('残高の桁数を確認してください');
+        book.balance=next;book.asOf=today();
+      }
+      x.done=!x.done;x.moved=x.done;
+      saveWork();
+    },
+    async dropLine(){
+      const book=S.settings.book;
+      if(!await ask('予定を削除します。現在の残高は変わりません。','削除する',true))return;
+      book.lines=book.lines.filter(l=>l.id!==el.dataset.id);saveWork();
+    },
+    trial(){
+      const date=bizDate(),key=el.dataset.key;
+      const r=priority(entries(),S.settings.returns,date).find(t=>t.key===key);
+      if(!r?.days||!r.count)return;
+      const active=S.exps.find(x=>x.trial?.key===key&&x.end>=date);
+      if(active)return go('exp/'+active.id);
+      const id=uid(),a=S.settings.returns?.[key];
+      upsert('exps',{id,name:r.label+'を減らす',hypo:r.action,start:shiftDay(date,1),end:shiftDay(date,7),
+        pillar:'p3',metric:'other',cost:a?.cost??null,review:'',trial:{key,before:r.count/r.days,days:r.days,assumption:a,
+          baseline:Array.from({length:7},(_,i)=>S.days[shiftDay(date,i-6)]?.issues?.[key]??null)}});
+      go('exp/'+id);
+    },
     toggle(){const id=el.dataset.id,t=TM[id];if(isAuto(t))return;S.todo=Object.assign({},S.todo,{[id]:!S.todo[id]});saveAll();
       const box=document.getElementById('todo-'+id),d=isDone(t);box.classList.toggle('done',d);el.setAttribute('aria-pressed',d);
       const g=pillarProg(t.p),bi=$('#pbar-i'),bt=$('#pbar-t');if(bi)bi.style.width=g.done/g.all*100+'%';if(bt)bt.textContent=`推奨案 ${g.done}/${g.all}`;toast(d?'完了にしました':'未完了に戻しました');},
@@ -1416,10 +1642,10 @@ $('#file').addEventListener('change',ev=>{const f=ev.target.files[0];if(!f)retur
   rd.onload=async()=>{try{if(mode==='demo'){toast('デモを終えてから取り込んでください');return;}const text=String(rd.result).replace(/^﻿/,'');
     if(text.trim().startsWith('{')){const o=JSON.parse(text),D=o.data||o;if(!D.days&&!D.talks&&!D.hearings&&!D.custs)throw new Error('このアプリのバックアップではありません');
       const talks=(D.talks||[]).concat((D.hearings||[]).map(h=>({id:h.id||uid(),date:h.date,seg:{'宮崎好き・旅行経験':'宮崎好き・旅行','近隣の一般客':'ゆかりなし','その他':''}[h.seg]??h.seg,ch:h.ch,vis:h.vis,note:h.why||'',at:Date.now()})));
-      if(!await ask(`売上${Object.keys(D.days||{}).length}日分、会話メモ${talks.length}組、お客様${(D.custs||[]).length}人、施策${(D.exps||[]).length}件を取り込みます。同じ記録は上書きされます。`,'取り込む'))return;
+      if(!await ask(`売上${Object.keys(D.days||{}).length}日分、会話メモ${talks.length}組、お客様${(D.custs||[]).length}人、施策${(D.exps||[]).length}件を取り込みます。同じ記録は上書きされます。残高・入出金予定や試算条件がある場合は各一覧が置き換わります。`,'取り込む'))return;
       Object.entries(D.days||{}).forEach(([d,v])=>{S.days[d]=Object.assign({},S.days[d],v);});Object.assign(S.months,D.months||{});
       const merge=(k,arr)=>{if(!Array.isArray(S[k]))S[k]=[];const m=new Map(S[k].map(x=>[x.id,x]));arr.forEach(x=>{if(!x||x.id==null)return;const cur=m.get(x.id);
-        const nx=Object.assign({},cur||{},x);if(cur&&Array.isArray(cur.visits)&&Array.isArray(x.visits))nx.visits=[...new Set([...cur.visits,...x.visits])].sort();m.set(x.id,nx);});S[k]=[...m.values()];};
+        const nx=Object.assign({},cur||{},x);if(k==='custs'&&cur?.permit===2)nx.permit=2;if(cur&&Array.isArray(cur.visits)&&Array.isArray(x.visits))nx.visits=[...new Set([...cur.visits,...x.visits])].sort();m.set(x.id,nx);});S[k]=[...m.values()];};
       merge('talks',talks);merge('exps',D.exps||[]);merge('custs',D.custs||[]);
       const KNOWN=['schema','settings','days','months','talks','hearings','exps','custs','todo','value'];
       Object.keys(D).filter(k=>!KNOWN.includes(k)).forEach(k=>{const v=D[k];if(Array.isArray(v)&&v.every(x=>x&&typeof x==='object'&&x.id!=null))merge(k,v);else if(S[k]===undefined)S[k]=v;});
@@ -1455,7 +1681,12 @@ function startDemo(){flushForms();REAL=S;mode='demo';S=blank();const t=new Date(
       topics:pickN(miya?['地元・母校','宮崎の近況','食べ物・お酒']:['仕事','旅行','食べ物・お酒'],1),wants:[W(['特になし','提供の速さ','席・予約','新メニュー','量'],[6,2,2,1,1])],sat:W(Q.sat.opts,[5,4,1]),note:i<7?words[i]:''});}
   const pm=ymOf(new Date(t.getFullYear(),t.getMonth()-1,1)),ppm=ymOf(new Date(t.getFullYear(),t.getMonth()-2,1)),ps=sum(monthEntries(pm),e=>e.sales);S.months[pm]={food:ps*.33,labor:ps*.3,line:64};S.months[ppm]={line:41};
   S.exps.push({id:'dx1',name:'水曜限定 焼酎飲み比べ',hypo:'弱い水曜に飲み比べセットを出せば、水曜の売上が平均に近づく',start:dago(12),end:dago(6),pillar:'p1',metric:'sales',goal:900000,cost:12000,manual:null,review:''});
-  S.settings=Object.assign(defSettings(),{name:'デモ店舗',seats:30,target:4500000,ticket:5000});toast('デモデータを表示しています');go('home');}
+  S.settings=Object.assign(defSettings(),{name:'デモ店舗',seats:30,target:4500000,ticket:5000});Object.assign(S.custs[0],{permit:1,stage:2,follow:today(),next:'二代目からご挨拶'});
+  S.custs[2].permit=1;
+  entries().slice(-7).forEach((e,i)=>S.days[e.date].issues={delay:i%3,card:i%2,full:1});
+  S.settings.returns={delay:{unit:4500,margin:60,chance:20,effort:1,cost:500},full:{unit:8500,margin:55,chance:30,effort:3,cost:1200}};
+  S.settings.book={asOf:today(),balance:120000,lines:[{id:'demo1',amount:150000,subject:'仕入代金',kind:'out',date:dago(-2)},{id:'demo2',amount:90000,subject:'カード売上',kind:'in',date:dago(-4)}]};
+  toast('デモデータを表示しています');go('home');}
 function exitDemo(){if(mode!=='demo')return;S=REAL||blank();REAL=null;mode='local';toast('デモを終えました');go('home');}
 
 /* ============ 起動 ============ */
@@ -1464,7 +1695,7 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().
 const h=(location.hash||'').replace(/^#\/?/,'');if(h)R=h.split('/').filter(Boolean);
 render();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(/[?&]t=1/.test(location.search))window.__t={get S(){return S;},T,TM,P,PM,isDone,nextActions,return30,expResult,repeatFirst,stageOrder,go,saveAll,exitDemo,today,iso};
+if(/[?&]t=1/.test(location.search))window.__t={get S(){return S;},T,TM,P,PM,outlook,priority,learn,cashPlan,bizDate,shiftDay,isDone,nextActions,return30,expResult,repeatFirst,stageOrder,go,saveAll,exitDemo,today,iso};
 })();
 </script>
 </body>
