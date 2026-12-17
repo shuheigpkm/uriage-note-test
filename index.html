@@ -427,11 +427,11 @@ const CORE=['seg','from','vis','ch'],MORE=['purpose','age','n','likes','topics',
 
 /* ============ 7つの段階（IDは旧版のまま残し、表示順は n で決める） ============ */
 const P=[
- {id:'p1',n:1,name:'数字で店を分解する',lead:'売上＝客数×客単価×来店頻度。どこが弱いかで、このあとの打ち手の順番が変わります。利益まで見ないと、施策が当たっても儲からないことがあります。',tabs:[['todo','推奨案'],['month','月次'],['week','曜日・天気'],['fl','FL比率'],['data','データ']]},
+ {id:'p1',n:1,name:'数字で店を分解する',lead:'売上＝延べ客数×客単価。どこが弱いかで、このあとの打ち手の順番が変わります。利益まで見ないと、施策が当たっても儲からないことがあります。',tabs:[['todo','推奨案'],['month','月次'],['week','曜日・天気'],['fl','FL比率'],['data','データ']]},
  {id:'p3',n:2,name:'店の顔を決める',lead:'誰に、何を目当てに来てもらう店なのか。一言と一番商品が決まると、口コミ・看板・地図のすべてに同じ軸が通ります。',tabs:[['todo','推奨案'],['sheet','一言ワーク'],['talk','会話メモ'],['ana','分析']]},
- {id:'p4',n:3,name:'集客の入口を整える',lead:'店探しの約7割がGoogleマップを使います。お金をかける前に、無料でできる入口から固めます。',tabs:[['todo','推奨案'],['res','経路の実績']]},
- {id:'p7',n:4,name:'「2回目の壁」を越える',lead:'初めて来た人が再び来るのは約10%。3回来ると約半分が通い続けます。最初の1週間の接点が勝負です。',tabs:[['todo','推奨案'],['tpl','文例']]},
- {id:'p5',n:5,name:'常連にする',lead:'行かなくなる理由の最多は「なんとなく忘れていた」。また来る理由と、思い出してもらう接点を作り続けます。',tabs:[['todo','推奨案'],['tpl','文例'],['kpi','指標']]},
+ {id:'p4',n:3,name:'集客の入口を整える',lead:'地図を見て初めて来る方もいます。お金をかける前に、無料でできる入口から固めます。',tabs:[['todo','推奨案'],['res','経路の実績']]},
+ {id:'p7',n:4,name:'「2回目の壁」を越える',lead:'初来店の方が次も来たくなる理由を考えます。',tabs:[['todo','推奨案'],['tpl','文例']]},
+ {id:'p5',n:5,name:'常連にする',lead:'また来る理由と、思い出してもらう接点を作り続けます。',tabs:[['todo','推奨案'],['tpl','文例'],['kpi','指標']]},
  {id:'p8',n:6,name:'客単価と利益を上げる',lead:'客数の土台ができたら、一人あたりの単価と一品あたりの利益を見直します。値上げは品目を絞り、理由を添えて。',tabs:[['todo','推奨案']]},
  {id:'p6',n:7,name:'試して確かめる',lead:'施策ごとに「何を・何人・いくら」を先に決め、終わったら数字で振り返ります。日々の記録から効果を自動で計算します。',tabs:[['list','施策'],['todo','推奨案']]},
 ];
@@ -448,18 +448,18 @@ const T=[
  {p:'p1',id:'p1-daily',pri:'hot',t:'売上と客数を毎日記録する（まず7日分）',auto:()=>Object.keys(S.days).length>=7,why:'売上を客数と客単価に分けると、客数と単価のどちらが問題かが分かります。ここからすべてが始まります。',how:'閉店後に「今日の締め」で売上・客数・今日のいい話の3つだけ入れます。20秒で終わります。',link:['close','今日の締めを開く']},
  {p:'p1',id:'p1-bep',pri:'mid',t:'損益分岐点と「1日に必要な客数」を出す',auto:()=>!!S.settings.fixed,why:'毎日の合格ラインが分かると、暇な日に何人足りないかがその場で分かります。',how:'設定に月の固定費（家賃・人件費・光熱費など）を入れると、月次の画面に損益分岐点と1日に必要な客数が出ます。',link:['settings','固定費を入れる']},
  {p:'p1',id:'p1-fl',pri:'mid',t:'月の原価と人件費を記録してFL比率を出す',auto:()=>Object.values(S.months).some(m=>m&&m.food!=null&&m.labor!=null),why:'売上が伸びても、原価と人件費が膨らめば利益は残りません。居酒屋の目安はFL比率60%以内です。',how:'月末に食材・ドリンクの仕入れ額と人件費を入れます。',link:['p/p1/fl','FL比率を入れる']},
- {p:'p1',id:'p1-weak',pri:'mid',t:'一番弱い曜日を見つける（4週分たまったら）',auto:()=>Object.keys(S.days).length>=28,why:'弱い曜日を平均並みに上げるのが、最も確実な伸びしろです。',how:'「曜日・天気」タブで全体比が最も低い曜日を確認し、その曜日だけの企画を⑦で試します。',link:['p/p1/week','曜日・天気を見る']},
- {p:'p1',id:'p1-freq',pri:'mid',t:'常連と新規の比率をつかむ',auto:()=>S.talks.filter(t=>t.vis).length>=10||S.custs.filter(c=>custVisits(c).length>=2).length>=10,why:'新規が少ないのか、2回目につながっていないのかで、③と④のどちらを先にやるかが変わります。アプリはこの比率で推奨の順番を入れ替えます。',how:'会話メモの「来店は何回目」をタップするか、お客様のページで「今日来店した」を押していくと、自動で比率が出ます。',link:['entry/talk','会話メモを書く']},
+ {p:'p1',id:'p1-weak',pri:'mid',t:'一番弱い曜日を見つける（4週分たまったら）',why:'客数の少ない曜日は、空席を使った企画を試せます。',how:'「曜日・天気」タブで全体比が最も低い曜日を確認し、その曜日だけの企画を⑦で試します。',link:['p/p1/week','曜日・天気を見る']},
+ {p:'p1',id:'p1-freq',pri:'mid',t:'常連と新規の比率をつかむ',why:'⑤の指標で30日以内の再訪記録率を確認します。対象10人以上で3割未満なら④を③より先に表示します。仮の目安です。',how:'初来店の会話メモで「初めて」を選び台帳と紐づけます。次回来店時にも来店を記録してください。',link:['entry/talk','会話メモを書く']},
  /* ② 店の顔を決める */
- {p:'p3',id:'p2-20',pri:'hot',t:'会話メモを20組分ためる',auto:()=>S.talks.length>=20,why:'20組分あれば、客層の偏りと知ったきっかけの傾向がはっきり見えます。',how:'お見送りの後に、聞けたところだけタップします。全部埋めなくて大丈夫です。',link:['entry/talk','会話メモを書く']},
+ {p:'p3',id:'p2-20',pri:'hot',t:'会話メモを20組分ためる',auto:()=>S.talks.length>=20,why:'会話の記録を使い、客層や来店経路の仮説を立てます。',how:'お見送りの後に、聞けたところだけタップします。全部埋めなくて大丈夫です。',link:['entry/talk','会話メモを書く']},
  {p:'p3',id:'p2-core',pri:'mid',t:'一番大事な客層を1つ決める',why:'全員に向けた言葉は誰にも刺さりません。売上を支える客層に絞ります。',how:'「分析」で人数が多い客層と常連が多い客層を比べて決めます。宮崎出身者には「帰ってこられる場所」、宮崎好きには「旅の記憶の味」、近隣の人には「気軽さと一番商品」が基本線です。',link:['p/p3/ana','分析を見る']},
  {p:'p3',id:'p3-vote',pri:'hot',t:'店の一言を決める（3案→常連5人に選んでもらう）',auto:()=>!!S.value.adopted,why:'独自の価値は考えて作るものではなく、すでにある事実から見つけるものです。店側の言いたいことと、お客さんが感じている価値はよくずれます。',how:'「一言ワーク」の4つの問いに答え、「〇〇（宮崎の地名）の△△が食べられる店」の形で3案作ります。常連さん5人に「どれが一番この店っぽいですか」と聞いて、選ばれた案を採用にします。',link:['p/p3/sheet','一言ワークを開く']},
  {p:'p3',id:'p3-signature',pri:'hot',t:'一番商品を1品に決める',why:'「これを食べに行こう」という理由が、口コミ・看板・地図の写真・メニュー表のすべての軸になります。',how:'注文数が多く、他の宮崎料理店にない工夫がある1品を選びます（地鶏の炭火焼、チキン南蛮など）。決めたら、メニュー表の最初、看板、Googleマップの1枚目の写真に置きます。'},
- {p:'p3',id:'p3-price',pri:'mid',t:'価格を明示し、お通し代をメニューに書く',why:'「価格が明示されている・会計がわかりやすい」は、また行きたくなる理由の34.4%を占めます。',how:'時価の品をなくすか目安の価格を書き、お通しの有無と金額をメニューに明記します。外国の方向けに英語でも一行添えます。'},
- {p:'p3',id:'p3-qsc',pri:'mid',t:'接客の基準を3つだけ決める',why:'通った店から離れた理由の最多は「接客で不快」46%。料理より先に体験が評価されます。',how:'「最初のドリンクは3分以内」「トイレは2時間ごとに確認」「全組を外までお見送り」のように、数字で守れる基準を3つ決めて、毎日確認します。'},
+ {p:'p3',id:'p3-price',pri:'mid',t:'価格を明示し、お通し代をメニューに書く',why:'追加料金を先に伝えると会計時の行き違いを防げます。',how:'時価の品をなくすか目安の価格を書き、お通しの有無と金額をメニューに明記します。外国の方向けに英語でも一行添えます。'},
+ {p:'p3',id:'p3-qsc',pri:'mid',t:'接客の基準を3つだけ決める',why:'混雑時にも提供の遅れや不満に気づけるようにします。',how:'「最初のドリンクは3分以内」「トイレは2時間ごとに確認」「全組を外までお見送り」のように、数字で守れる基準を3つ決めて、毎日確認します。'},
  {p:'p3',id:'p3-apply',pri:'',t:'一言と一番商品をお店の顔に反映する',why:'一言は使われて初めて意味があります。',how:'Googleマップの説明文、Instagramのプロフィール、店頭の看板、メニューの表紙に同じ言葉と一番商品を入れます。'},
  /* ③ 集客の入口を整える */
- {p:'p4',g:'Googleマップ',id:'p4-gbp',pri:'hot',t:'営業時間・メニュー・予約方法を最新にする',why:'店探しの約7割がGoogleマップを使います。情報が古いだけで来店を逃します。',how:'Googleビジネスプロフィールのオーナー確認を取り、営業時間（臨時休業を含む）、メニューと価格、予約リンクを登録します。'},
+ {p:'p4',g:'Googleマップ',id:'p4-gbp',pri:'hot',t:'営業時間・メニュー・予約方法を最新にする',why:'地図を見て初めて来る方もいます。情報が古いだけで来店を逃します。',how:'Googleビジネスプロフィールのオーナー確認を取り、営業時間（臨時休業を含む）、メニューと価格、予約リンクを登録します。'},
  {p:'p4',g:'Googleマップ',id:'p4-photo',pri:'hot',t:'写真を30枚載せる（一番商品を先頭に）',why:'写真が多いお店ほど、詳細を見られる回数が増える傾向があります。',how:'一番商品、地鶏・チキン南蛮・冷や汁などの料理、店内、外観、店主の顔、焼酎の棚。料理は真上と斜め45度の2枚ずつ、明るい時間に撮ります。'},
  {p:'p4',g:'Googleマップ',id:'p4-review',pri:'hot',t:'口コミをお願いする仕組みを作る（特典は付けない）',why:'口コミの数と新しさは、地図での表示順と来店の決め手の両方に効きます。',how:'口コミ投稿ページのQRコードを卓上カードにして、お会計時に全員へ一言添えます。割引やドリンクと引き換えにする、良い口コミを書いてくれそうな人だけに頼む、身内に書かせる、の3つはGoogleの規約違反で、特典はステマ規制（景品表示法）にも触れます。',link:['p/p5/tpl','文例を見る']},
  {p:'p4',g:'Googleマップ',id:'p4-reply',pri:'mid',t:'口コミに24時間以内に全件返信する',why:'返信は、これから来る人への接客です。',how:'内容に触れる一文を入れて返します。低評価にも、事実の説明と改善を短く書きます。'},
@@ -470,37 +470,289 @@ const T=[
  {p:'p4',g:'宴会・団体',id:'p4-banquet',pri:'mid',t:'宴会コースを決め、ネットで予約できるようにする',why:'幹事が一番面倒なのは店選びと予約です。迷わず決められる店が選ばれます。',how:'2〜3時間飲み放題付きのコースを2つ（標準と宮崎づくし）に絞り、Googleマップと予約サイトに載せます。11〜12月の忘年会前が勝負です。'},
  {p:'p4',g:'宮崎つながり',id:'p4-antenna',pri:'',t:'宮崎関連の場所やコミュニティに店の情報を置く',why:'宮崎に興味がある人が集まる場所は、最も確度の高い入口です。',how:'宮崎県のアンテナショップや宮崎ゆかりのSNSコミュニティに、ショップカードや紹介を置かせてもらえるか相談します。'},
  {p:'p4',g:'イベント',id:'p4-event',pri:'mid',t:'交流会を定例化して、本店へ送客する',auto:()=>viaCount('イベント')+viaCount('姉妹店から')>=3,why:'イベントは新規と出会う場です。一度で終わらせず、本店の常連に変えて初めて売上になります。',how:'名刺は「名刺を撮って登録」でその場で残し、来店のきっかけに「イベント」「姉妹店から」を付けます。効果は⑦で施策として記録します。',link:['p/p6/list','施策に登録する']},
- {p:'p4',g:'グルメサイト',id:'p4-gourmet',pri:'',t:'有料掲載は費用対効果を測ってから決める',why:'掲載料に見合う予約が来ているかは、測らないと分かりません。',how:'「掲載料÷そのサイト経由の予約組数」で1組あたりの獲得費用を出し、客単価×人数の粗利と比べます。'},
+ {p:'p4',g:'グルメサイト',id:'p4-gourmet',pri:'',t:'有料掲載は費用対効果を測ってから決める',why:'掲載料に見合う予約が来ているかは、測らないと分かりません。',how:'掲載料を実際に来店した新規組数で割り、一組あたりの売上から食材原価を引いた粗利と比べます。'},
  /* ④ 「2回目の壁」を越える */
- {p:'p7',id:'p5-regular',pri:'hot',t:'名刺交換した方・常連さんをお客様台帳に登録する',auto:()=>S.custs.length>=10,why:'初めて来た人が再び来るのは約10%。名前を覚えていることが、2回目に来る一番の理由になります。',how:'「名刺を撮って登録」で撮るだけ。見た目の特徴を一言添えれば、名前を忘れても探せます。',link:['entry/cust','名刺を撮って登録']},
- {p:'p7',id:'p7-sendoff',pri:'hot',t:'全組を店の外までお見送りする',why:'最後の印象が「また来たい」を決めます。お見送りは費用ゼロでできる最強の接客です。',how:'姿が見えなくなるまで見送ります。そのあと会話メモに、聞けたことを1つだけ残します。'},
+ {p:'p7',id:'p5-regular',pri:'hot',t:'名刺交換した方・常連さんをお客様台帳に登録する',auto:()=>S.custs.length>=10,why:'次に会ったときに前の会話を思い出せます。',how:'「名刺を撮って登録」で撮るだけ。見た目の特徴を一言添えれば、名前を忘れても探せます。',link:['entry/cust','名刺を撮って登録']},
+ {p:'p7',id:'p7-sendoff',pri:'hot',t:'全組を店の外までお見送りする',why:'無理のない範囲で感謝を伝えます。',how:'姿が見えなくなるまで見送ります。そのあと会話メモに、聞けたことを1つだけ残します。'},
  {p:'p7',id:'p5-line',pri:'hot',t:'LINE公式アカウントを開設し、お会計時に登録をお願いする',auto:()=>filledMonths('line')>=1,why:'一度来た人と、つながり続けられる手段です。登録数は声かけの有無でほぼ決まります。',how:'無料プランで始め、卓上にQRコード、お会計時に一言添えます。月末に友だち数を「常連にする」の指標タブに入れます。',link:['p/p7/tpl','声かけの文例']},
- {p:'p7',id:'p7-thanks',pri:'mid',t:'初めて来た方に、翌日お礼を送る',auto:thankedFirst,why:'行かなくなる理由の最多は「なんとなく忘れていた」。翌日の一言で、店を思い出す回数が1回増えます。',how:'名刺やLINEがわかる方に、翌日お礼と「次はこれを食べてほしい」を一言。送ったらお客様のページで「連絡した」を押すと記録されます。'},
+ {p:'p7',id:'p7-thanks',pri:'mid',t:'初めて来た方に、翌日お礼を送る',auto:thankedFirst,why:'翌日の一言で、店を思い出す回数が1回増えます。',how:'連絡を希望した方に、翌日お礼と「次はこれを食べてほしい」を一言。送ったらお客様のページで「連絡した」を押すと記録されます。'},
  {p:'p7',id:'p5-card',pri:'mid',t:'2回目の来店特典を用意する（値引きより宮崎の一品）',why:'1回目から2回目が最も離脱が大きい段階です。値引き目当ての客は定着しにくいので、店らしさのある特典にします。',how:'「次回、宮崎の◯◯を一品サービス」など原価の低い特典を、有効期限1か月で渡します。'},
- {p:'p7',id:'p7-name',pri:'mid',t:'2回目の方を名前で迎え、前回の話に触れる',auto:()=>(pref.cardDays||[]).length>=7,why:'「覚えてくれている」が、他の店に移らない理由になります。3回来ると約半分が通い続けます。',how:'開店前にホームの「今日の話題カード」を見て、前回の話を1つ思い出しておきます。'},
+ {p:'p7',id:'p7-name',pri:'mid',t:'2回目の方を名前で迎え、前回の話に触れる',why:'前の会話を覚えていると伝える機会です。',how:'開店前にホームの「今日の話題カード」を見て、前回の話を1つ思い出しておきます。'},
  /* ⑤ 常連にする */
  {p:'p5',id:'p5-bottle',pri:'mid',t:'焼酎のボトルキープを勧める（名札と保管期限）',why:'「残りがもったいない」が来店の理由になり、割り物や料理の注文にもつながります。',how:'名前と日付の札を付け、保管期限（3〜6か月）を決めて店内に掲示します。宮崎の焼酎はここで店らしさを出せます。'},
  {p:'p5',id:'p5-season',pri:'mid',t:'月替わりで季節の郷土料理を出す',why:'常連さんに「また来る理由」を毎月作ります。LINE配信の題材にもなります。',how:'旬の宮崎食材を1品、月の初めに切り替えます。黒板とLINEで告知します。'},
- {p:'p5',id:'p5-msg',pri:'mid',t:'月に1〜2回、LINEで配信する',auto:()=>filledMonths('line')>=2,why:'思い出してもらえれば、また来てくれます。送りすぎるとブロックされます。',how:'季節の郷土料理、イベント告知、雨の日限定のおすすめなどを短く送ります。',link:['p/p5/tpl','配信の文例']},
- {p:'p5',id:'p5-sleep',pri:'hot',t:'「そろそろの人」と誕生月の方に個別に声をかける',auto:()=>contactCount()>=3,why:'客層を絞った連絡は、一斉のクーポンの約7倍来店につながったという事例があります。',how:'ホームの「そろそろ声をかけたい人」に、いつもの来店間隔を過ぎた常連さんと誕生月の方が出ます。文案を直して送り、「連絡した」を押します。',link:['reach','そろそろの人を見る']},
+ {p:'p5',id:'p5-msg',pri:'mid',t:'月に1〜2回、LINEで配信する',why:'思い出してもらえれば、また来てくれます。送りすぎるとブロックされます。',how:'季節の郷土料理、イベント告知、雨の日限定のおすすめなどを短く送ります。',link:['p/p5/tpl','配信の文例']},
+ {p:'p5',id:'p5-sleep',pri:'hot',t:'「そろそろの人」と誕生月の方に個別に声をかける',auto:()=>contactCount()>=3,why:'来店間隔は声をかける時期の参考になります。',how:'ホームの「そろそろ声をかけたい人」に、いつもの来店間隔を過ぎた常連さんと誕生月の方が出ます。文案を直して送り、「連絡した」を押します。',link:['reach','そろそろの人を見る']},
  {p:'p5',id:'p5-refer',pri:'',t:'常連さんに友人を紹介してもらう',auto:()=>viaCount('紹介')>=3,why:'常連さんの紹介で来る人は、最初から店の良さを知っていて定着しやすい新規です。',how:'「今度ぜひお知り合いと」と直接お願いし、紹介で来た方には来店のきっかけに「紹介」を付けます。お客様のページに紹介者も残せます。'},
  /* ⑥ 客単価と利益を上げる */
  {p:'p8',id:'p8-cost',pri:'mid',t:'全品の原価表を作る（地鶏は歩留まり込み）',why:'居酒屋の原価率の目安は30〜35%。どの品で利益が出ているかは、原価表がないと分かりません。',how:'1品ずつ、材料の仕入れ値×使う量で原価を出し、売価で割って原価率を一覧にします。鶏は仕込み後に使える量で計算します。'},
  {p:'p8',id:'p8-matrix',pri:'mid',t:'メニューを「人気×利益」で4つに分ける',why:'人気も利益も高い品は目立たせ、どちらも低い品は減らす。メニューの数を絞るほど、仕込みも楽になります。',how:'1〜3か月の出数と1品あたりの粗利で、①人気も利益も高い ②人気だが利益が低い ③利益は高いが人気が低い ④どちらも低い、に分けます。②は量か価格を少し見直し、③は置き場所と説明を変え、④は削るか作り直します。'},
- {p:'p8',id:'p8-menu',pri:'mid',t:'メニュー表を作り直す（一番商品と利益の高い品を最初に）',why:'メニュー表の作り直しで月の売上が約2倍になった居酒屋の事例があります。お客さんが最初に見る場所が一番売れます。',how:'表紙か1ページ目の左上に一番商品、その近くに利益の高い品。「本日のおすすめ」は入ってすぐ目に入る位置に置きます。'},
- {p:'p8',id:'p8-flight',pri:'mid',t:'宮崎の焼酎3種の飲み比べを出す',auto:()=>expLike(/飲み比べ/),why:'ドリンク単価と宮崎らしさを同時に上げられます。おかわりの声かけのきっかけにもなります。',how:'芋・麦・そばなど味の違う3種を少量ずつ。⑦で施策として登録すると、ドリンク単価の変化を測れます。',link:['exp/new','施策に登録する']},
- {p:'p8',id:'p8-early',pri:'',t:'弱い曜日・早い時間の限定メニューを作る',auto:()=>expLike(/平日|早い|曜/),why:'空いている時間に来る理由を作れば、席数を増やさずに客数が増えます。',how:'①で見つけた弱い曜日に、その日だけの一品や早い時間のセットを出し、SNSとGoogleマップで告知します。⑦で施策として測ります。',link:['exp/new','施策に登録する']},
+ {p:'p8',id:'p8-menu',pri:'mid',t:'メニュー表を作り直す（一番商品と利益の高い品を最初に）',why:'配置の変更で注文の選び方が変わるか確かめます。',how:'表紙か1ページ目の左上に一番商品、その近くに利益の高い品。「本日のおすすめ」は入ってすぐ目に入る位置に置きます。'},
+ {p:'p8',id:'p8-flight',pri:'mid',t:'宮崎の焼酎3種の飲み比べを出す',why:'ドリンク単価と宮崎らしさを同時に上げられます。おかわりの声かけのきっかけにもなります。',how:'芋・麦・そばなど味の違う3種を少量ずつ。⑦で施策として登録すると、ドリンク単価の変化を測れます。',link:['exp/new','施策に登録する']},
+ {p:'p8',id:'p8-early',pri:'',t:'弱い曜日・早い時間の限定メニューを作る',why:'空いている時間に来る理由を作れば、席数を増やさずに客数が増えます。',how:'①で見つけた弱い曜日に、その日だけの一品や早い時間のセットを出し、SNSとGoogleマップで告知します。⑦で施策として測ります。',link:['exp/new','施策に登録する']},
  {p:'p8',id:'p8-price',pri:'',t:'値上げは品目を絞り、1か月前に告知する',why:'一律の値上げは客離れを招く失敗例です。原価が上がった品だけ、理由と一緒に伝えます。',how:'原価表で上がった品を選び、量や盛り付けで価値を足してから、店内とLINEで1か月前に告知します。'},
  /* ⑦ 試して確かめる */
  {p:'p6',id:'p6-first',pri:'hot',t:'最初の施策を目標つきで登録する',auto:()=>S.exps.length>=1,why:'目標を先に決めないと、終わってから「よかった気がする」で終わります。',how:'施策タブの「新しい施策を登録する」から、期間・目標・かかる費用を入れます。テンプレートからも作れます。',link:['exp/new','施策を登録する']},
  {p:'p6',id:'p6-review',pri:'mid',t:'終わった施策を振り返る（同時に試すのは1つまで）',auto:()=>S.exps.some(x=>(x.review||'').trim()),why:'振り返りがない施策は次に活かせません。同時にいくつも始めると、何が効いたのか分からなくなります。',how:'期間が終わると成果が自動で計算されます。目標との差と、次にどうするかを書きます。'},
  {p:'p6',id:'p6-monthly',pri:'',t:'月に1回、常連と新規の比率と声かけの結果を見直す',why:'今どの段階に力を入れるべきかは、月ごとに変わります。',how:'週間報告の「来店のきっかけ」「声かけ」の行と、お客さんの分析を見て、次の月に力を入れる段階を1つ決めます。',link:['report','今週の報告を見る']},
 ];
+// 初来店と明記した台帳連携メモを起点に、翌日〜30日目の再訪を数える。
+function return30(asOf=bizDate()){
+  const first=new Map();
+  for(const t of S.talks){
+    if(t.custId&&t.vis==='初めて'&&t.date&&(!first.has(t.custId)||first.get(t.custId)>t.date))first.set(t.custId,t.date);
+  }
+  let eligible=0,returned=0,pending=0;
+  for(const c of S.custs){
+    const start=first.get(c.id);
+    if(!start||start>asOf)continue;
+    const visits=custVisits(c);
+    if(visits[0]!==start)continue;
+    const end=toDate(start);
+    end.setDate(end.getDate()+30);
+    const limit=iso(end);
+    if(limit>=asOf){pending++;continue;}
+    eligible++;
+    if(visits.some(d=>d>start&&d<=limit))returned++;
+  }
+  return {eligible,returned,pending};
+}
+function returnPanel(){
+  const {eligible,returned,pending}=return30();
+  return `<div class="panel"><h3>30日以内の再訪記録率<small>全期間・台帳連携分</small></h3>
+  <div class="big">${eligible?pct(returned/eligible):'集計待ち'}</div>
+  <p>再訪記録 ${returned}人 ／ 対象 ${eligible}人　観察中 ${pending}人</p>
+  <p class="note">最初の来店日に「初めて」と記録し、台帳に紐づけた方が対象です。翌日から30日間が終わった方のうち、再訪記録のある人数を集計します。記録漏れの影響があります。</p>
+  <a class="lnk" href="#/entry/talk">会話メモを書く</a></div>`;
+}
+const issues=[
+  ['delay','提供の遅れ','混む時間の配膳担当を決め、最初の一杯までの時間を測る'],
+  ['bill','会計への不満','注文前にお通し代を伝え、会計時の反応を確認する'],
+  ['reply','問い合わせ対応漏れ','営業前に未返信の問い合わせを確認し、担当を決める'],
+  ['full','満席でお断り','次に案内できる時刻を伝え、別時間の予約につながるか試す'],
+  ['card','名刺の渡し忘れ','入口に予備の名刺とお店のQRコードを用意する']
+];
+const validCount=n=>Number.isInteger(n)&&n>=0&&n<=9999;
+function issueInputs(day){
+  return `<details><summary>気になったことを記録（任意）</summary>
+    <p class="note">項目ごとの件数。なければ0、未確認なら空欄に。売上と一緒に保存します。</p>
+    <div class="grid2">${issues.map(([k,label])=>`<div class="field"><label for="issue-${k}">${label}</label>
+    <input id="issue-${k}" type="number" min="0" max="9999" step="1" inputmode="numeric" placeholder="未確認" value="${validCount(day.issues?.[k])?day.issues[k]:''}"></div>`).join('')}</div>
+    <p id="issue-warning" class="note" role="alert"></p></details>`;
+}
+function readIssues(old){
+  const values={...old};let invalid=false;
+  for(const [k] of issues){
+    const el=document.getElementById('issue-'+k);
+    if(!el.validity.valid){invalid=true;continue;}
+    if(el.value==='')delete values[k];
+    else values[k]=el.valueAsNumber;
+  }
+  setSt('issue-warning',invalid?'0〜9999の整数で入力してください。範囲外や小数の項目は保存されません。':'');
+  return values;
+}
+function issuePanel(){
+  const end=bizDate(),d=toDate(end);
+  d.setDate(d.getDate()-6);
+  const start=iso(d),days=entries().filter(e=>e.date>=start&&e.date<=end);
+  const rows=issues.map(([k,label,action])=>{
+    const counts=days.map(e=>e.issues?.[k]).filter(validCount);
+    return {label,action,n:counts.length,total:counts.reduce((a,b)=>a+b,0)};
+  }).filter(r=>r.n).sort((a,b)=>b.total-a.total);
+  const top=rows[0];
+  return `<div class="panel"><h3>接客の振り返り<small>直近7日間　${md(start)}〜${md(end)}</small></h3>
+    ${rows.map(r=>`<div class="kv"><span>${r.label}</span><b>${r.total}件</b><em class="muted">${r.n}日分</em></div>`).join('')}
+    ${top?.total?`<p><b>試すなら</b>　${top.action}。</p><p class="note">記録件数の多い順です。入力日数や深刻さも考慮してください。売上への影響は未確認です。</p><a class="btn small" href="#/exp/new">施策を登録する</a>`:
+      `<p class="note">${top?'記録した項目はすべて0件です。':'名刺の渡し忘れや提供の遅れを、今日の締めで記録できます。'} 未入力は集計に含めません。</p>`}
+    <a class="btn ghost small" href="#/close">今日の締めへ</a></div>`;
+}
+const measures={
+  "p1-set": [
+    "必要日販と実績の差",
+    "前年一律増ではなく、席数と回転数で実現性を確認"
+  ],
+  "p1-daily": [
+    "売上と客数を記録した日数／営業日数",
+    "未入力と休業を分ける"
+  ],
+  "p1-bep": [
+    "損益分岐点を超えた日数",
+    "固定費と変動費に人件費を二重計上しない"
+  ],
+  "p1-fl": [
+    "食材費と人件費の合計／売上",
+    "月末の在庫増減と店主の労働を確認"
+  ],
+  "p1-weak": [
+    "同じ曜日の平均客数",
+    "貸切と祝日を分けて比較"
+  ],
+  "p1-freq": [
+    "初来店から30日以内の再訪記録人数／観察対象人数",
+    "会話できた人に偏る"
+  ],
+  "p2-20": [
+    "会話メモの組数／来店組数",
+    "忙しい時間帯も少数拾う"
+  ],
+  "p2-core": [
+    "重点客層の来店組数と粗利",
+    "他の客層が減っていないか確認"
+  ],
+  "p3-vote": [
+    "初めての方に伝わった店の特徴",
+    "常連の投票だけで決めず初来店客にも聞く"
+  ],
+  "p3-signature": [
+    "看板商品の注文卓数／全卓数",
+    "売れ行きと一皿の粗利を併記"
+  ],
+  "p3-price": [
+    "会計の説明を求められた件数",
+    "お通し代を注文前に伝える"
+  ],
+  "p3-qsc": [
+    "提供遅れの組数／来店組数",
+    "ピーク時の担当を決める"
+  ],
+  "p3-apply": [
+    "看板商品を目当てに来た組数",
+    "媒体を一つずつ更新して比較"
+  ],
+  "p4-gbp": [
+    "マップ経由の来店組数",
+    "臨時休業や予約リンクの誤りを先に点検"
+  ],
+  "p4-photo": [
+    "写真を見て来た組数",
+    "枚数は作業量。来店理由を聞く"
+  ],
+  "p4-review": [
+    "依頼後の投稿数と断られた件数",
+    "特典や高評価の誘導を避ける"
+  ],
+  "p4-reply": [
+    "同じ指摘の再発件数",
+    "返信後に担当と改善期限を決める"
+  ],
+  "p4-front": [
+    "通りがかりの新規組数",
+    "同じ時間帯と天気で比較"
+  ],
+  "p4-ig": [
+    "プロフィール経由の予約件数",
+    "予約完了までスマホで確認"
+  ],
+  "p4-post": [
+    "投稿を見て来た組数／制作時間",
+    "閲覧数と来店を分ける"
+  ],
+  "p4-kenjin": [
+    "県人会の実施人数と粗利",
+    "幹事への案内は希望者だけ"
+  ],
+  "p4-banquet": [
+    "宴会成約数／問い合わせ数",
+    "人数と失注理由も記録"
+  ],
+  "p4-antenna": [
+    "設置先別の初来店組数",
+    "場所ごとに紹介元を区別"
+  ],
+  "p4-event": [
+    "イベント後30日以内の本店利用組数",
+    "姉妹店からの移動と純増を分ける"
+  ],
+  "p4-gourmet": [
+    "掲載料／実際に来店した新規組数",
+    "キャンセルを除き一組の粗利と比較"
+  ],
+  "p5-regular": [
+    "次の接点を決めた組数／会話した組数",
+    "名刺の保管と販促への同意を区別"
+  ],
+  "p7-sendoff": [
+    "見送り後に残せた会話メモ数",
+    "混雑時は店内の安全と提供を優先"
+  ],
+  "p5-line": [
+    "新規登録数とブロック数",
+    "登録を断っても接客を変えない"
+  ],
+  "p7-thanks": [
+    "お礼後30日以内の再訪記録人数",
+    "連絡を希望した方だけ。自然再訪も含む"
+  ],
+  "p5-card": [
+    "特典利用客の粗利から特典費を引いた額",
+    "特典終了後の再訪も確認"
+  ],
+  "p7-name": [
+    "前の会話を接客に活かせた組数",
+    "人前で個人的な話題を出さない"
+  ],
+  "p5-bottle": [
+    "期限内の再訪人数／キープ人数",
+    "期限を事前に共有し廃棄費も確認"
+  ],
+  "p5-season": [
+    "季節商品目当ての再訪組数",
+    "仕込み時間と廃棄も記録"
+  ],
+  "p5-msg": [
+    "配信後の予約数と配信停止数",
+    "登録者総数で配信実施を判定しない"
+  ],
+  "p5-sleep": [
+    "連絡後の再訪人数／連絡した人数",
+    "重複送信を避け連絡停止の希望を優先"
+  ],
+  "p5-refer": [
+    "紹介で初来店した組数",
+    "紹介された方の情報を無断で残さない"
+  ],
+  "p8-cost": [
+    "販売上位商品の一皿粗利",
+    "まず上位5品。廃棄と歩留まりを反映"
+  ],
+  "p8-matrix": [
+    "商品別の粗利総額",
+    "低粗利でも来店理由になる商品を確認"
+  ],
+  "p8-menu": [
+    "来店客一人あたりの粗利",
+    "配置だけを変えて比較"
+  ],
+  "p8-flight": [
+    "飲み比べ導入前後の一人あたり飲料粗利",
+    "既存の注文からの置き換えも計上"
+  ],
+  "p8-early": [
+    "対象曜日の追加粗利から増員費を引いた額",
+    "他の曜日から移った分を確認"
+  ],
+  "p8-price": [
+    "価格変更後の粗利総額と注文数",
+    "価格への不満も追う"
+  ],
+  "p6-first": [
+    "目標と判定日を決めた施策数",
+    "仮説と中止条件を先に決める"
+  ],
+  "p6-review": [
+    "実施前後の同曜日差と追加費用",
+    "季節や貸切を確認し因果は断定しない"
+  ],
+  "p6-monthly": [
+    "前月の改善策で変わった指標",
+    "続ける・変える・やめるを一つ選ぶ"
+  ]
+};
 const TM=Object.fromEntries(T.map(t=>[t.id,t]));
 /* 統合した旧項目：旧項目が完了なら新項目も完了 */
 const ALIAS={'p5-line':['p5-ask'],'p3-vote':['p3-sheet','p3-cand'],'p2-core':['p2-words'],'p6-review':['p6-one'],'p5-msg':['p5-kpi']};
 /* 推奨の順番：段階の順に、最優先→優先→その他の3巡。常連と新規の比率で③と④の順を入れ替える */
-function repeatFirst(){const c=S.custs.filter(c=>custVisits(c).length>=1);if(c.length<10)return false;return c.filter(c=>custVisits(c).length>=2).length/c.length<.3;}
+function repeatFirst(){const r=return30();return r.eligible>=10&&r.returned/r.eligible<.3;}
 function stageOrder(){const st=P.slice().sort((a,b)=>a.n-b.n).map(p=>p.id);if(repeatFirst()){const i=st.indexOf('p4'),j=st.indexOf('p7');[st[i],st[j]]=[st[j],st[i]];}return st;}
 function orderedTodos(){const st=stageOrder(),out=[];['hot','mid',''].forEach(pr=>st.forEach(pid=>T.filter(t=>t.p===pid&&t.pri===pr).forEach(t=>out.push(t.id))));return out;}
 const isAuto=t=>!!(t.auto&&t.auto());
@@ -592,7 +844,7 @@ function vHome(){
   (needBackup?`<div class="banner"><span>${pref.lastBackup?'最後のバックアップから1週間以上たちました。':'まだバックアップがありません。'}端末の故障や機種変更に備えて保存しておきましょう。</span><button class="btn small" data-act="backup">保存する</button></div>`:'')+
   (tabWarn?`<div class="banner warn"><span><b>Safariのタブで開いています。</b>iPhoneはしばらく開かないと、ここの記録が消えることがあります。まずバックアップを保存してください。</span><button class="btn small" data-act="backup">保存する</button></div>`:'')+
   (mode!=='demo'&&S.custs.some(c=>c.needName)?`<div class="banner"><span>名刺だけ登録した方が${S.custs.filter(c=>c.needName).length}人います。忘れないうちにお名前を入れておきましょう。</span><a class="btn small" href="#/cust/f/noname">入れる</a></div>`:'')+
-  closeRow()+onboardCard()+todayCards()+reachRow()+hero+reportRow()+`<div class="snap">
+  closeRow()+onboardCard()+todayCards()+reachRow()+hero+issuePanel()+reportRow()+`<div class="snap">
     <a class="stat" href="#/p/p1/month"><span>今月の日販</span><b>${st.days?man(st.avgSales):'―'}</b>${st.days?delta(st.avgSales,pv.avgSales):'<em class="muted">記録なし</em>'}</a>
     <a class="stat" href="#/cust/ana"><span>会話メモ</span><b>${S.talks.length}組</b><em class="muted">この7日で${weekTalks}組</em></a>
     <a class="stat" href="#/cust"><span>お客様台帳</span><b>${S.custs.length}人</b><em class="${sleep?'down':'muted'}">${sleep?`しばらく来ていない常連 ${sleep}人`:'名刺・常連さんを登録'}</em></a>
@@ -692,7 +944,7 @@ function vPillar(pid,tab,focus){const p=PM[pid];if(!p.tabs.some(t=>t[0]===tab))t
 function todoItem(t){const d=isDone(t),a=isAuto(t);
   return `<div class="todo ${d?'done':''}" id="todo-${t.id}"><button class="check" data-act="toggle" data-id="${t.id}" aria-pressed="${d}" aria-label="${esc(t.t)}を完了にする" ${a?'disabled title="記録から自動で判定しています"':''}>${CHECK}</button>
     <details><summary><span class="tt">${esc(t.t)}</span>${t.pri==='hot'?'<span class="tag hot">最優先</span>':t.pri==='mid'?'<span class="tag mid">優先</span>':''}${a?'<span class="tag auto">自動で完了</span>':''}</summary>
-    <div class="body"><p><span class="lb">なぜ</span>${esc(t.why)}</p><p><span class="lb">やり方</span>${esc(t.how)}</p>${t.link?`<a class="lnk" href="#/${t.link[0]}">${t.link[1]}</a>`:''}</div></details></div>`;}
+    <div class="body"><p><span class="lb">なぜ</span>${esc(t.why)}</p><p><span class="lb">やり方</span>${esc(t.how)}</p><p><span class="lb">確認する指標（例）</span>${esc(measures[t.id][0])}</p><p class="note">${esc(measures[t.id][1])}。必要に応じて手集計してください。</p>${t.link?`<a class="lnk" href="#/${t.link[0]}">${t.link[1]}</a>`:''}</div></details></div>`;}
 function vTodo(pid){const items=T.filter(t=>t.p===pid);
   if(pid==='p4'){const groups=[...new Set(items.map(t=>t.g))];
     const gd={'店頭':'通りがかりの人が「入ってみよう」と思えるかどうか。費用は小さく、毎日効きます。','宴会・団体':'1回で売上が大きく動く入口。幹事の手間を減らすほど選ばれます。','Googleマップ':'最優先。無料で、検索した人に一番最初に見られる入口です。','Instagram':'Googleマップで見つけた人が、雰囲気を確かめに来る場所です。','宮崎つながり':'宮崎出身者・宮崎好きに直接届く、この店ならではの入口です。','イベント':'新しいお客さんと出会う場。本店への送客までを設計します。','グルメサイト':'お金がかかる入口。効果を測ってから判断します。'};
@@ -716,7 +968,7 @@ function vMonth(){const m=viewMonth,es=monthEntries(m),st=stats(es),pv=stats(mon
   <div class="panel"><h3>売上の分解<small>1日平均</small></h3><div class="kpis">
     <div class="kv"><span>日販</span><b>${yen(st.avgSales)}</b>${delta(st.avgSales,pv.avgSales)}</div><div class="kv"><span>客数</span><b>${num(st.avgGuests,1)}人</b>${delta(st.avgGuests,pv.avgGuests)}</div>
     <div class="kv"><span>客単価</span><b>${yen(st.ticket)}</b>${delta(st.ticket,pv.ticket)}</div><div class="kv"><span>席回転率</span><b>${turn==null?'―':num(turn,2)+'回'}</b><em class="muted">${s.seats?`客数÷${s.seats}席`:'席数を設定すると表示'}</em></div>
-    <div class="kv"><span>新規客の割合</span><b>${pct(st.newRate)}</b><em class="muted">${pv.newRate!=null?'前月 '+pct(pv.newRate):'新規客数の入力日のみ'}</em></div><div class="kv"><span>再来店率</span><b>${pct(repeatRate())}</b><em class="muted">会話メモから</em></div></div></div>
+    <div class="kv"><span>新規客の割合</span><b>${pct(st.newRate)}</b><em class="muted">${pv.newRate!=null?'前月 '+pct(pv.newRate):'新規客数の入力日のみ'}</em></div><div class="kv"><span>再訪組の構成比</span><b>${pct(repeatRate())}</b><em class="muted">全期間の会話メモ</em></div></div></div>
   <div class="panel"><h3>日別の売上</h3>${chartDaily(es)}</div><div class="panel"><h3>今月の気づき</h3><ul class="insights">${monthInsights(es,st,pv,{target,need,forecast,turn}).map(t=>`<li>${t}</li>`).join('')}</ul></div>`;}
 function monthInsights(es,st,pv,o){const out=[],s=S.settings;
   if(o.target){if(o.forecast>=o.target)out.push(`このペースなら目標は<b>達成見込み</b>です（着地予測 ${yen(o.forecast)}）。`);else if(o.need)out.push(`目標まで、残りの営業日で<b>日販 ${yen(o.need)}</b>が必要です。今の日販より<b>1日 ${yen(o.need-st.avgSales)}</b>多く売る計算です。`);}
@@ -788,7 +1040,7 @@ function vTalkAna(){const all=S.talks.filter(inRange),n=all.length;
   if(ts)ins.push(`最も多い客層は<b>${ts.k}</b>（${pct(ts.v/seg.n)}）です。`);if(tc)ins.push(`知ったきっかけで最も多いのは<b>${tc.k}</b>（${pct(tc.v/ch.n)}）です。`);
   const reg=Q.seg.opts.map(s=>{const g=all.filter(t=>t.seg===s&&t.vis);return{s,n:g.length,r:g.length?g.filter(t=>t.vis==='5回以上').length/g.length:0};}).filter(x=>x.n>=3).sort((a,b)=>b.r-a.r)[0];
   if(reg&&reg.r>0)ins.push(`常連（5回以上）の割合が最も高いのは<b>${reg.s}</b>（${pct(reg.r)}）です。この客層が店の土台です。`);
-  const rr=repeatRate(all);if(rr!=null)ins.push(rr<.4?`再来店の割合は${pct(rr)}と低めです。④「2回目の壁」が最優先です。`:`再来店の割合は${pct(rr)}です。常連に支えられている分、新しい入口（③）を増やす余地があります。`);
+  const rr=repeatRate(all);if(rr!=null)ins.push(`来店回数を記録した会話メモのうち、2回目以降の組は${pct(rr)}です。初来店後の再訪は⑤の「指標」で確認できます。`);
   const w=countBy('wants',all),wTop=w.rows.filter(r=>r.k!=='特になし'&&r.v).sort((a,b)=>b.v-a.v)[0];if(wTop&&w.n&&wTop.v/w.n>=.15)ins.push(`要望で多いのは<b>${wTop.k}</b>（要望を聞けた組の${pct(wTop.v/w.n)}）です。すぐ直せるものから手を打ちます。`);
   const sat=countBy('sat',all),low=sat.rows.find(r=>r.k==='いまひとつ');if(sat.n>=5&&low.v/sat.n>=.15)ins.push(`「いまひとつ」が${pct(low.v/sat.n)}あります。その組の要望と一言を確認します。`);
   if(n<20)ins.push(`まだ${n}組分です。あと${20-n}組で傾向がはっきりします。`);
@@ -894,10 +1146,10 @@ const TPL=[['会計時のLINE登録の声かけ','よかったらLINEのお友�
 function vTpl(){return `<div class="panel"><h3>そのまま使える文例<small>コピーして店の言葉に直してください</small></h3>${TPL.map(([t,b],i)=>`<div class="tpl"><div class="h"><b>${t}</b><button class="btn ghost small" data-act="copy" data-i="${i}">コピー</button></div><pre id="tpl-${i}">${esc(b)}</pre></div>`).join('')}</div>`;}
 function vRepeatKpi(){const hist=Object.keys(S.months).filter(k=>S.months[k]&&S.months[k].line!=null).sort(),rec=S.months[kpiMonth]||{},rr=repeatRate(),vis=countBy('vis',S.talks),last=hist.slice(-6),vals=last.map(k=>S.months[k].line),grow=last.length>=2?vals[vals.length-1]-vals[vals.length-2]:null;
   const reg=S.custs.filter(isRegular).length,sl=S.custs.filter(isSleeping).length;
-  return `<div class="panel" data-form="line"><h3>LINEの友だち数<small>入力すると自動で保存</small></h3><div class="grid2"><div class="field"><label for="km">月</label><input type="month" id="km" value="${kpiMonth}" data-nosave></div><div class="field"><label for="k-line">月末の友だち数</label><input id="k-line" type="number" inputmode="numeric" value="${rec.line??''}" placeholder="例：120"></div></div>
+  return returnPanel()+`<div class="panel" data-form="line"><h3>LINEの友だち数<small>入力すると自動で保存</small></h3><div class="grid2"><div class="field"><label for="km">月</label><input type="month" id="km" value="${kpiMonth}" data-nosave></div><div class="field"><label for="k-line">月末の友だち数</label><input id="k-line" type="number" inputmode="numeric" value="${rec.line??''}" placeholder="例：120"></div></div>
     ${last.length?chartBars(last.map(k=>+k.slice(5)+'月'),vals,v=>Math.round(v)+'人'):''}${grow!=null?`<p class="note">先月から <b class="${grow>=0?'up':'down'}">${grow>=0?'+':''}${grow}人</b>。${grow<10?'声かけが止まっていないか、スタッフ全員で確認します。':'声かけが続いています。'}</p>`:''}</div>
   <div class="panel"><h3>常連さんの状況<small>お客様台帳から</small></h3><div class="kpis"><div class="kv"><span>台帳の人数</span><b>${S.custs.length}人</b></div><div class="kv"><span>常連さん</span><b>${reg}人</b></div><div class="kv"><span>しばらく来ていない常連</span><b class="${sl?'down':''}">${sl}人</b>${sl?'<em><a href="#/cust/f/sleep">一覧を見る</a></em>':''}</div></div></div>
-  <div class="panel"><h3>再来店の割合<small>会話メモ${vis.n}組分から</small></h3><div class="big">${pct(rr)}</div>${distHtml(vis,true)}<p class="note">2回目以降のお客さんの割合です。初めての人が多いのに再来店が少ない場合は、2回目の来店特典が最も効きます。</p></div>`;}
+  <div class="panel"><h3>再訪組の構成比<small>会話メモ${vis.n}組分から</small></h3><div class="big">${pct(rr)}</div>${distHtml(vis,true)}<p class="note">来店回数を記録した会話メモのうち、2回目以降の組の割合です。同じ方の複数回の来店を含みます。</p></div>`;}
 
 /* ---- ⑥ 施策 ---- */
 const MET={sales:['売上','円'],guests:['客数','人'],newGuests:['新規客数','人'],other:['その他（手入力）','']};
@@ -906,7 +1158,7 @@ const EXT={event:{name:'交流会イベント',pillar:'p4',metric:'sales',hypo:'
 function expStatus(x){const t=today();if(x.start&&t<x.start)return{k:'plan',l:'準備中'};if(!x.end||t<=x.end)return{k:'run',l:'実施中'};return (x.review||'').trim()?{k:'done',l:'完了'}:{k:'wait',l:'振り返り待ち'};}
 function expResult(x){if(!x.start||!x.end)return null;const inP=entries().filter(e=>e.date>=x.start&&e.date<=x.end),from=toDate(x.start);from.setDate(from.getDate()-28);
   const base=entries().filter(e=>e.date>=iso(from)&&e.date<x.start),key=['sales','guests','newGuests'].includes(x.metric)?x.metric:null;let actual=null,expected=null;
-  if(key){actual=sum(inP,e=>e[key]);const bw={};base.forEach(e=>{if(e[key]==null)return;const w=toDate(e.date).getDay();(bw[w]=bw[w]||[]).push(e[key]);});let ok=true,ex=0;inP.forEach(e=>{const a=bw[toDate(e.date).getDay()];if(!a){ok=false;return;}ex+=a.reduce((p,c)=>p+c,0)/a.length;});expected=ok&&inP.length?ex:null;}
+  if(key){if(!inP.length||inP.some(e=>e[key]==null))return {days:inP.length,actual:null,expected:null,lift:null};actual=sum(inP,e=>e[key]);const bw={};base.forEach(e=>{if(e[key]==null)return;const w=toDate(e.date).getDay();(bw[w]=bw[w]||[]).push(e[key]);});let ok=true,ex=0;inP.forEach(e=>{const a=bw[toDate(e.date).getDay()];if(!a){ok=false;return;}ex+=a.reduce((p,c)=>p+c,0)/a.length;});expected=ok&&inP.length?ex:null;}
   else actual=x.manual!=null&&x.manual!==''?+x.manual:null;return{days:inP.length,actual,expected,lift:expected!=null?actual-expected:null};}
 const fmtMet=(m,v)=>v==null?'―':m==='sales'?yen(v):num(v)+(MET[m]?MET[m][1]:'');
 const md=s=>s?s.slice(5).replace('-','/'):'';
@@ -921,7 +1173,7 @@ function vExpForm(id,tplKey){const isNew=id==='new',x=isNew?Object.assign({id:''
   const res=isNew?null:expResult(x),m=x.metric||'sales',s=isNew?null:expStatus(x),ach=res&&res.actual!=null&&x.goal?res.actual/x.goal:null;
   return `<a class="back" href="#/p/p6/list">‹ 施策</a>${demoBar()}<div class="phead"><h1>${isNew?'施策を登録':esc(x.name)}</h1>${s?` <span class="st ${s.k}" style="vertical-align:4px">${s.l}</span>`:''}<p>${isNew?'施策名を入れた時点で自動で保存されます。先に目標を決めておくと、終わったときに成果を自動で計算します。':''}</p></div>
   ${res&&(res.days||m==='other')?`<div class="panel"><h3>成果<small>${res.days}日分の記録から</small></h3><div class="kpis"><div class="kv"><span>${MET[m][0]}（実績）</span><b>${fmtMet(m,res.actual)}</b></div><div class="kv"><span>目標</span><b>${x.goal?fmtMet(m,+x.goal):'―'}</b>${ach!=null?`<em class="${ach>=1?'up':'down'}">達成率 ${pct(ach)}</em>`:''}</div>
-    <div class="kv"><span>いつもとの差</span><b class="${res.lift>=0?'up':'down'}">${res.lift==null?'―':(res.lift>=0?'+':'')+fmtMet(m,res.lift)}</b><em class="muted">直前4週の同じ曜日と比較</em></div>${x.cost?`<div class="kv"><span>費用</span><b>${yen(+x.cost)}</b>${m==='sales'&&res.lift!=null?`<em class="${res.lift-x.cost>=0?'up':'down'}">差し引き ${yen(res.lift-x.cost)}</em>`:''}</div>`:''}</div>
+    <div class="kv"><span>いつもとの差</span><b class="${res.lift>=0?'up':'down'}">${res.lift==null?'―':(res.lift>=0?'+':'')+fmtMet(m,res.lift)}</b><em class="muted">記録日のみ直前4週の同じ曜日と比較。項目に欠測があれば集計保留。差は施策以外の影響も含みます</em></div>${x.cost?`<div class="kv"><span>費用</span><b>${yen(+x.cost)}</b>${m==='sales'&&res.lift!=null?`<em class="${res.lift-x.cost>=0?'up':'down'}">差し引き ${yen(res.lift-x.cost)}</em>`:''}</div>`:''}</div>
     ${m==='sales'&&res.lift!=null&&x.cost?'<p class="note">差し引きは売上ベースです。利益で見るなら、増えた売上から原価分を引いて考えます。</p>':''}</div>`:''}
   <div class="panel" data-form="exp" id="expform" data-id="${x.id}"><div class="field"><label for="x-name">施策名</label><input id="x-name" value="${esc(x.name)}" placeholder="例：宮崎ゆかりナイト 11月"></div>
     <div class="field"><label for="x-hypo">仮説<span class="hint">〜すれば、〜が増える</span></label><textarea id="x-hypo">${esc(x.hypo)}</textarea></div>
@@ -935,7 +1187,7 @@ function vExpForm(id,tplKey){const isNew=id==='new',x=isNew?Object.assign({id:''
 
 /* ============ 記録 ============ */
 function vReach(){const L=dueList(),since=iso(new Date(Date.now()-56*864e5)),st=reachStats(since);
-  return `<a class="back" href="#/home">‹ ホーム</a>${demoBar()}<div class="phead"><h1>そろそろ声をかけたい人</h1><p>いつもの来店間隔を過ぎた常連さんと、今月が誕生月の方です。一斉に送るより、こうして選んで送る方が来店につながります。</p></div>
+  return `<a class="back" href="#/home">‹ ホーム</a>${demoBar()}<div class="phead"><h1>そろそろ声をかけたい人</h1><p>いつもの来店間隔を過ぎた常連さんと、今月が誕生月の方です。名刺の交換だけで案内は送らず、連絡の希望と停止の申し出を確認してください。</p></div>
   <div class="panel"><h3>声かけの結果<small>直近8週</small></h3><p style="margin:0;font-size:15px">連絡した <b style="font-size:20px">${st.n}</b>人 → 14日以内に来店 <b style="font-size:20px">${st.hit}</b>人${st.n?`（${Math.round(st.hit/st.n*100)}%）`:''}</p></div>
   ${L.length?L.map(({c,d})=>`<div class="panel reach" id="rc-${c.id}"><div class="rh"><a href="#/cust/${c.id}"><b>${esc(c.name)}さん</b></a><span class="tag ${d.kind==='bday'?'':'warn'}">${esc(d.why)}</span></div>
     <div class="sb">${esc([c.feature,c.from&&('出身 '+c.from),(c.likes||[]).slice(0,2).join('・')].filter(Boolean).join('／'))||'　'}${lastWords(c)?`<br>前回の話：${esc(String(lastWords(c)).slice(0,40))}`:''}</div>
@@ -951,7 +1203,7 @@ function vClose(){const date=R[1]||bizDate(),e=S.days[date]||{},d=toDate(date),m
     <div class="grid2"><div class="field"><label for="cl-sales">売上（円）</label><input id="cl-sales" type="number" inputmode="numeric" value="${e.sales??''}" placeholder="例：152000"></div>
     <div class="field"><label for="cl-guests">客数（人）</label><input id="cl-guests" type="number" inputmode="numeric" value="${e.guests??''}" placeholder="例：24"></div></div>
     <div class="field"><label for="cl-good">今日のいい話<span class="hint">キーボードのマイクで一言</span></label><textarea id="cl-good" placeholder="例：日南の方が同僚を3人連れてきてくれた">${esc(e.good||'')}</textarea></div>
-    <p class="note" id="close-st">${e.sales!=null?'この日は記録済みです。直すと自動で保存されます。':'売上を入れた時点で自動で保存されます。'}</p>
+    ${issueInputs(e)}<p class="note" id="close-st">${e.sales!=null?'この日は記録済みです。直すと自動で保存されます。':'売上を入れた時点で自動で保存されます。'}</p>
     <div class="btns"><a class="btn" href="#/home">完了</a><a class="btn ghost" href="#/entry/sales/${date}">組数・天気も入れる</a></div></div>
   <div class="panel"><h3>今月の入力<small>${m.replace('-','年')}月</small></h3><p style="margin:0;font-size:15px"><b style="font-size:22px" id="close-done">${done}</b>日 入力済み（月の営業日 ${biz}日）</p>
     <p class="note">今日来店を記録したお客様：${vis}人。お客様のページで「今日来店した」を押すと、来たきっかけも1タップで残せます。</p></div>`;}
@@ -1033,7 +1285,7 @@ const SAVERS={
     t.id=id;upsert('talks',t);setSt('talk-st','自動で保存しました');setSt('talk-count',`今日は${S.talks.filter(x=>x.date===today()).length}組記録済みです。分析は「お客さん」の「会話の分析」で見られます。`);},
   close(){const date=val('cl-date'),old=S.days[date]||{},sales=nn(val('cl-sales'));if(!date)return;
     if(sales==null&&old.sales==null){setSt('close-st','売上を入れた時点で自動で保存されます。');return;}
-    putDay(date,Object.assign({},old,{sales:sales??old.sales,guests:nn(val('cl-guests')),good:val('cl-good').trim()}));
+    putDay(date,Object.assign({},old,{sales:sales??old.sales,guests:nn(val('cl-guests')),good:val('cl-good').trim(),issues:readIssues(old.issues)}));
     const g=nn(val('cl-guests')),sl=sales??old.sales,cd=document.getElementById('close-done');if(cd)cd.textContent=monthEntries(date.slice(0,7)).filter(x=>x.sales!=null).length;setSt('close-st',g?`自動で保存しました。客単価 ${yen(sl/g)}`:'自動で保存しました。');},
   day(){const date=val('f-date'),sales=nn(val('f-sales')),guests=nn(val('f-guests'));if(!date)return;
     if(sales==null){setSt('day-st',S.days[date]?'売上が空欄のため、前の値のまま保存されています。':'売上を入れた時点で自動で保存されます。');return;}
@@ -1212,7 +1464,7 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().
 const h=(location.hash||'').replace(/^#\/?/,'');if(h)R=h.split('/').filter(Boolean);
 render();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(/[?&]t=1/.test(location.search))window.__t={get S(){return S;},T,TM,P,PM,isDone,nextActions,repeatFirst,stageOrder,go,saveAll,exitDemo,today,iso};
+if(/[?&]t=1/.test(location.search))window.__t={get S(){return S;},T,TM,P,PM,isDone,nextActions,return30,expResult,repeatFirst,stageOrder,go,saveAll,exitDemo,today,iso};
 })();
 </script>
 </body>
